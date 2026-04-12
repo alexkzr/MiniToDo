@@ -24,6 +24,18 @@ function renderOfflineBanner() {
     }
 }
 
+// ==================== LIST COLOR ====================
+
+function listColor(id) {
+    const hue = (id * 137) % 360;
+    return `hsl(${hue}, 55%, 72%)`;
+}
+
+function listColorBg(id) {
+    const hue = (id * 137) % 360;
+    return `hsl(${hue}, 55%, 92%)`;
+}
+
 // ==================== TABS ====================
 
 function renderTabs() {
@@ -46,9 +58,24 @@ function renderTabs() {
 
     sorted.forEach((list, i) => {
         const tab = document.createElement('div');
-        tab.className = 'tab' + (list.id === state.activeListId ? ' active' : '');
-        tab.textContent = list.id === state.activeListId ? list.name : String(i + 1);
+        const isActive = list.id === state.activeListId;
+        tab.className = 'tab' + (isActive ? ' active' : '');
         tab.setAttribute('data-list-id', list.id);
+
+        // Color dot
+        const dot = document.createElement('span');
+        dot.className = 'tab-color-dot';
+        dot.style.background = listColor(list.id);
+        tab.appendChild(dot);
+
+        // Label
+        const label = document.createElement('span');
+        label.textContent = isActive ? list.name : String(i + 1);
+        tab.appendChild(label);
+
+        if (isActive) {
+            tab.style.borderBottomColor = listColor(list.id);
+        }
 
         tab.onclick = function(e) {
             if (!e.target.classList.contains('move-list-btn')) {

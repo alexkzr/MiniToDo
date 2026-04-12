@@ -79,12 +79,13 @@ function closeModal() {
 // ==================== TASK DETAIL MODAL ====================
 
 function openTaskModal(taskId) {
-    // Find task across all lists
+    // Find task and its list
     let task = null;
+    let taskList = null;
     for (const list of state.lists) {
         if (!list.tasks) continue;
         task = list.tasks.find(t => t.id === taskId);
-        if (task) break;
+        if (task) { taskList = list; break; }
     }
     if (!task) return;
 
@@ -125,7 +126,22 @@ function openTaskModal(taskId) {
     closeBtn.textContent = '✕';
     closeBtn.onclick = closeTaskModal;
 
-    header.append(titleInput, closeBtn);
+    // List badge
+    if (taskList) {
+        const badge = el('span', 'task-modal-list-badge');
+        badge.textContent = taskList.name;
+        badge.style.background = listColorBg(taskList.id);
+        badge.style.color = listColor(taskList.id);
+        badge.title = 'Перейти к списку';
+        badge.onclick = () => {
+            closeTaskModal();
+            setActiveList(taskList.id);
+            render();
+        };
+        header.append(titleInput, badge, closeBtn);
+    } else {
+        header.append(titleInput, closeBtn);
+    }
 
     // ── Body ──────────────────────────────────────────────────
     const body = el('div', 'task-modal-body');

@@ -4907,3 +4907,45 @@ body.theme-mist .header {
         grid-column: 1;
     }
 }
+/* ==================== TAB COLOR DOT ==================== */
+.tab {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.tab-color-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    flex-shrink: 0;
+    opacity: 0.85;
+    transition: opacity 0.15s;
+}
+
+.tab.active .tab-color-dot {
+    opacity: 1;
+    width: 9px;
+    height: 9px;
+}
+
+.tab.active {
+    border-bottom: 2px solid transparent; /* цвет ставится через JS */
+}
+
+/* ==================== TASK MODAL LIST BADGE ==================== */
+.task-modal-list-badge {
+    font-size: 0.75rem;
+    font-weight: 600;
+    padding: 3px 10px;
+    border-radius: var(--radius-pill);
+    cursor: pointer;
+    white-space: nowrap;
+    flex-shrink: 0;
+    transition: opacity 0.15s;
+    font-family: var(--font-ui);
+}
+
+.task-modal-list-badge:hover {
+    opacity: 0.75;
+}
