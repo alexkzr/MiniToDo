@@ -1,0 +1,353 @@
+// calendar.js — calendar view (day, work week, week, month)
+// Depends on: state.js, api.js, render.js (listColor)
+
+// ── State ─────────────────────────────────────────────────────
+const calState = {
+    view:        'workweek', // 'day' | 'workweek' | 'week' | 'month'
+    currentDate: new Date(), // anchor date
+};
+
+// ── Entry point ───────────────────────────────────────────────
+
+function openCalendar() {
+    state.calendarMode = true;
+    renderCalendar();
+}
+
+function closeCalendar() {
+    state.calendarMode = false;
+    render();
+}
+
+function renderCalendar() {
+    const app = document.getElementById('app');
+    if (!app) return;
+
+    // Swap content area
+    let calWrap = document.getElementById('calendarWrap');
+    if (!calWrap) {
+        calWrap = document.createElement('div');
+        calWrap.id = 'calendarWrap';
+        app.appendChild(calWrap);
+    }
+
+    // Hide task UI, show calendar
+    document.getElementById('tabs-wrapper')    && (document.querySelector('.tabs-wrapper').style.display    = 'none');
+    document.getElementById('taskList')         && (document.getElementById('taskList').style.display         = 'none');
+    document.getElementById('taskInput') && (document.querySelector('.input-wrapper').style.display = 'none');
+    document.getElementById('completedSection') && (document.getElementById('completedSection').style.display = 'none');
+    document.getElementById('filterBar')        && (document.getElementById('filterBar').style.display        = 'none');
+    document.getElementById('bulkActions')      && (document.getElementById('bulkActions').style.display      = 'none');
+
+    const tabsWrapper = document.querySelector('.tabs-wrapper');
+    if (tabsWrapper) tabsWrapper.style.display = 'none';
+    const inputWrapper = document.querySelector('.input-wrapper');
+    if (inputWrapper) inputWrapper.style.display = 'none';
+
+    calWrap.style.display = 'block';
+    calWrap.innerHTML = '';
+
+    // ── Toolbar ───────────────────────────────────────────────
+    const toolbar = document.createElement('div');
+    toolbar.className = 'cal-toolbar';
+
+    // Nav buttons
+    const navLeft = calBtn('←', () => { navigateCalendar(-1); });
+    const todayBtn = calBtn('Сегодня', () => { calState.currentDate = new Date(); renderCalendar(); });
+    const navRight = calBtn('→', () => { navigateCalendar(1); });
+
+    navLeft.className  = 'cal-nav-btn';
+    todayBtn.className = 'cal-today-btn';
+    navRight.className = 'cal-nav-btn';
+
+    const navGroup = document.createElement('div');
+    navGroup.className = 'cal-nav-group';
+    navGroup.append(navLeft, todayBtn, navRight);
+
+    // View switcher
+    const views = [
+        { key: 'day',      label: 'День' },
+        { key: 'workweek', label: 'Рабочая неделя' },
+        { key: 'week',     label: 'Неделя' },
+        { key: 'month',    label: 'Месяц' },
+    ];
+
+    const viewGroup = document.createElement('div');
+    viewGroup.className = 'cal-view-group';
+
+    views.forEach(v => {
+        const btn = calBtn(v.label, () => { calState.view = v.key; renderCalendar(); });
+        btn.className = 'cal-view-btn' + (calState.view === v.key ? ' active' : '');
+        viewGroup.appendChild(btn);
+    });
+
+    toolbar.append(navGroup, viewGroup);
+    calWrap.appendChild(toolbar);
+
+    // ── Period title ──────────────────────────────────────────
+    const title = document.createElement('div');
+    title.className = 'cal-period-title';
+    title.textContent = getPeriodTitle();
+    calWrap.appendChild(title);
+
+    // ── Grid ──────────────────────────────────────────────────
+    const grid = document.createElement('div');
+    grid.className = 'cal-grid';
+
+    const days = getDaysForView();
+    grid.style.setProperty('--cal-cols', days.length);
+
+    if (calState.view === 'month') {
+        renderMonthGrid(grid, days);
+    } else {
+        renderWeekGrid(grid, days);
+    }
+
+    calWrap.appendChild(grid);
+}
+
+// ── Navigation ────────────────────────────────────────────────
+
+function navigateCalendar(dir) {
+    const d = new Date(calState.currentDate);
+    switch (calState.view) {
+        case 'day':      d.setDate(d.getDate() + dir); break;
+        case 'workweek':
+        case 'week':     d.setDate(d.getDate() + dir * 7); break;
+        case 'month':    d.setMonth(d.getMonth() + dir); break;
+    }
+    calState.currentDate = d;
+    renderCalendar();
+}
+
+function getDaysForView() {
+    const d = new Date(calState.currentDate);
+    const days = [];
+
+    if (calState.view === 'day') {
+        days.push(new Date(d));
+    } else if (calState.view === 'workweek') {
+        // Mon–Fri of current week
+        const mon = new Date(d);
+        const dow = d.getDay() || 7; // 1=Mon..7=Sun
+        mon.setDate(d.getDate() - dow + 1);
+        for (let i = 0; i < 5; i++) {
+            const day = new Date(mon);
+            day.setDate(mon.getDate() + i);
+            days.push(day);
+        }
+    } else if (calState.view === 'week') {
+        // Mon–Sun
+        const mon = new Date(d);
+        const dow = d.getDay() || 7;
+        mon.setDate(d.getDate() - dow + 1);
+        for (let i = 0; i < 7; i++) {
+            const day = new Date(mon);
+            day.setDate(mon.getDate() + i);
+            days.push(day);
+        }
+    } else if (calState.view === 'month') {
+        // Full calendar grid (Mon-start, 6 weeks)
+        const firstDay = new Date(d.getFullYear(), d.getMonth(), 1);
+        const lastDay  = new Date(d.getFullYear(), d.getMonth() + 1, 0);
+        const startDow = firstDay.getDay() || 7; // 1=Mon
+        const start    = new Date(firstDay);
+        start.setDate(firstDay.getDate() - startDow + 1);
+
+        for (let i = 0; i < 42; i++) {
+            const day = new Date(start);
+            day.setDate(start.getDate() + i);
+            days.push(day);
+        }
+    }
+
+    return days;
+}
+
+function getPeriodTitle() {
+    const d = calState.currentDate;
+    const months = ['Январь','Февраль','Март','Апрель','Май','Июнь',
+                    'Июль','Август','Сентябрь','Октябрь','Ноябрь','Декабрь'];
+
+    if (calState.view === 'day') {
+        return d.toLocaleDateString('ru-RU', { day: 'numeric', month: 'long', year: 'numeric' });
+    }
+    if (calState.view === 'month') {
+        return months[d.getMonth()] + ' ' + d.getFullYear();
+    }
+
+    // week / workweek
+    const days = getDaysForView();
+    const first = days[0];
+    const last  = days[days.length - 1];
+    if (first.getMonth() === last.getMonth()) {
+        return `${first.getDate()}–${last.getDate()} ${months[first.getMonth()]} ${first.getFullYear()}`;
+    }
+    return `${first.getDate()} ${months[first.getMonth()]} – ${last.getDate()} ${months[last.getMonth()]} ${last.getFullYear()}`;
+}
+
+// ── Week/Day grid ─────────────────────────────────────────────
+
+function renderWeekGrid(grid, days) {
+    grid.className = 'cal-grid cal-week-grid';
+
+    const dayNames = ['Пн','Вт','Ср','Чт','Пт','Сб','Вс'];
+    const todayStr = toDateStr(new Date());
+
+    days.forEach(day => {
+        const col = document.createElement('div');
+        col.className = 'cal-day-col' + (toDateStr(day) === todayStr ? ' today' : '');
+
+        // Header
+        const hdr = document.createElement('div');
+        hdr.className = 'cal-day-hdr';
+
+        const dowEl = document.createElement('span');
+        dowEl.className = 'cal-dow';
+        dowEl.textContent = dayNames[(day.getDay() + 6) % 7];
+
+        const numEl = document.createElement('span');
+        numEl.className = 'cal-day-num';
+        numEl.textContent = day.getDate();
+
+        hdr.append(dowEl, numEl);
+        col.appendChild(hdr);
+
+        // Tasks
+        const tasksEl = document.createElement('div');
+        tasksEl.className = 'cal-day-tasks';
+
+        const tasks = getTasksForDay(day);
+        tasks.forEach(({ task, list }) => {
+            tasksEl.appendChild(renderCalTask(task, list));
+        });
+
+        col.appendChild(tasksEl);
+        grid.appendChild(col);
+    });
+}
+
+// ── Month grid ────────────────────────────────────────────────
+
+function renderMonthGrid(grid, days) {
+    grid.className = 'cal-grid cal-month-grid';
+
+    const dayNames = ['Пн','Вт','Ср','Чт','Пт','Сб','Вс'];
+    const todayStr = toDateStr(new Date());
+    const currentMonth = calState.currentDate.getMonth();
+
+    // Header row
+    dayNames.forEach(name => {
+        const hdr = document.createElement('div');
+        hdr.className = 'cal-month-dow';
+        hdr.textContent = name;
+        grid.appendChild(hdr);
+    });
+
+    // Day cells
+    days.forEach(day => {
+        const cell = document.createElement('div');
+        const isToday = toDateStr(day) === todayStr;
+        const isOther = day.getMonth() !== currentMonth;
+        cell.className = 'cal-month-cell'
+            + (isToday ? ' today' : '')
+            + (isOther ? ' other-month' : '');
+
+        const numEl = document.createElement('div');
+        numEl.className = 'cal-month-num';
+        numEl.textContent = day.getDate();
+        cell.appendChild(numEl);
+
+        const tasks = getTasksForDay(day);
+        const maxVisible = 3;
+        tasks.slice(0, maxVisible).forEach(({ task, list }) => {
+            cell.appendChild(renderCalTask(task, list, true));
+        });
+
+        if (tasks.length > maxVisible) {
+            const more = document.createElement('div');
+            more.className = 'cal-more';
+            more.textContent = `+${tasks.length - maxVisible} ещё`;
+            cell.appendChild(more);
+        }
+
+        grid.appendChild(cell);
+    });
+}
+
+// ── Task pill ─────────────────────────────────────────────────
+
+function renderCalTask(task, list, compact = false) {
+    const pill = document.createElement('div');
+    pill.className = 'cal-task-pill' + (task.completed ? ' done' : '') + (compact ? ' compact' : '');
+
+    const color = list ? listColor(list.id, list.color) : '#888';
+    pill.style.borderLeftColor = color;
+    pill.style.background = color + '18';
+
+    const dot = document.createElement('span');
+    dot.className = 'cal-task-dot';
+    dot.style.background = color;
+
+    const text = document.createElement('span');
+    text.className = 'cal-task-text';
+    text.textContent = task.text;
+
+    pill.append(dot, text);
+
+    // Click → open task modal
+    pill.onclick = () => {
+        if (typeof openTaskModal === 'function') openTaskModal(task.id);
+    };
+
+    return pill;
+}
+
+// ── Helpers ───────────────────────────────────────────────────
+
+function toDateStr(date) {
+    const y = date.getFullYear();
+    const m = String(date.getMonth() + 1).padStart(2, '0');
+    const d = String(date.getDate()).padStart(2, '0');
+    return `${y}-${m}-${d}`;
+}
+
+function getTasksForDay(day) {
+    const dateStr = toDateStr(day);
+    const result  = [];
+
+    for (const list of state.lists) {
+        if (!list.tasks) continue;
+        for (const task of list.tasks) {
+            if (task.deadline && task.deadline.slice(0, 10) === dateStr) {
+                result.push({ task, list });
+            }
+        }
+    }
+
+    return result;
+}
+
+function calBtn(label, onClick) {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.textContent = label;
+    btn.onclick = onClick;
+    return btn;
+}
+
+// ── Show/hide calendar ────────────────────────────────────────
+
+function showTasksView() {
+    state.calendarMode = false;
+
+    const calWrap = document.getElementById('calendarWrap');
+    if (calWrap) calWrap.style.display = 'none';
+
+    const tabsWrapper = document.querySelector('.tabs-wrapper');
+    if (tabsWrapper) tabsWrapper.style.display = '';
+    const inputWrapper = document.querySelector('.input-wrapper');
+    if (inputWrapper) inputWrapper.style.display = '';
+
+    render();
+}

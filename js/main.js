@@ -109,6 +109,27 @@ function setupEventListeners() {
         });
     }
 
+    // Calendar toggle
+    on('calendarBtn', 'click', (e) => {
+        e.preventDefault();
+        if (state.calendarMode) {
+            showTasksView();
+            document.getElementById('calendarBtn').classList.remove('active');
+            document.getElementById('tasksBtn').classList.remove('active');
+        } else {
+            openCalendar();
+            document.getElementById('calendarBtn').classList.add('active');
+            document.getElementById('tasksBtn').classList.remove('active');
+        }
+    });
+
+    on('tasksBtn', 'click', (e) => {
+        e.preventDefault();
+        showTasksView();
+        document.getElementById('tasksBtn').classList.add('active');
+        document.getElementById('calendarBtn').classList.remove('active');
+    });
+
     // Search toggle
     on('searchBtn',  'click', (e) => { e.preventDefault(); toggleSearchMode(); });
 
