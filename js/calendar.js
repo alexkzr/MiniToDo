@@ -222,8 +222,8 @@ function getPeriodTitle() {
 
 const CAL_START_HOUR = 7;
 const CAL_END_HOUR   = 22;
-const CAL_SLOT_MIN   = 30; // минут на слот
-const CAL_SLOT_H     = 44; // высота слота в px
+const CAL_SLOT_MIN   = 30;
+const CAL_SLOT_H     = 44;
 
 function renderWeekGrid(grid, days) {
     grid.className = 'cal-grid cal-timeline-grid';
@@ -231,8 +231,11 @@ function renderWeekGrid(grid, days) {
 
     const dayNames = ['Пн','Вт','Ср','Чт','Пт','Сб','Вс'];
     const todayStr = toDateStr(new Date());
+    const nCols    = days.length;
 
-    // ── Шапка: пустой угол + заголовки дней ──────────────────
+    grid.style.setProperty('--cal-cols', nCols);
+
+    // ── Строка 1: угол + заголовки дней ──────────────────────
     const corner = document.createElement('div');
     corner.className = 'cal-time-corner';
     grid.appendChild(corner);
@@ -241,20 +244,98 @@ function renderWeekGrid(grid, days) {
         const hdr = document.createElement('div');
         const isToday = toDateStr(day) === todayStr;
         hdr.className = 'cal-day-hdr-tl' + (isToday ? ' today' : '');
-
         const dow = document.createElement('span');
         dow.className = 'cal-dow';
         dow.textContent = dayNames[(day.getDay() + 6) % 7];
-
         const num = document.createElement('span');
         num.className = 'cal-day-num';
         num.textContent = day.getDate();
-
         hdr.append(dow, num);
         grid.appendChild(hdr);
     });
 
-    // ── Тело: временные слоты ─────────────────────────────────
+    // ── Строка 2: multi-day events bar ───────────────────────
+    // Собираем события которые длятся больше 1 дня
+    const multiDayEvents = getMultiDayEvents(days);
+
+    if (multiDayEvents.length > 0) {
+        // Угловая ячейка для этой строки
+        const allDayCorner = document.createElement('div');
+        allDayCorner.className = 'cal-allday-corner';
+        grid.appendChild(allDayCorner);
+
+        // Контейнер на все дни — используем subgrid
+        const allDayRow = document.createElement('div');
+        allDayRow.className = 'cal-allday-row';
+        allDayRow.style.gridColumn = `2 / ${nCols + 2}`;
+        allDayRow.style.display = 'grid';
+        allDayRow.style.gridTemplateColumns = `repeat(${nCols}, 1fr)`;
+        allDayRow.style.position = 'relative';
+        allDayRow.style.minHeight = '28px';
+
+        // Рисуем пустые ячейки под фон
+        days.forEach(() => {
+            const bg = document.createElement('div');
+            bg.className = 'cal-allday-bg-cell';
+            allDayRow.appendChild(bg);
+        });
+
+        // Рисуем бары событий
+        multiDayEvents.forEach(({ event, startCol, spanCols }) => {
+            const bar = document.createElement('div');
+            bar.className = 'cal-multiday-bar';
+            const col = event.color || '#7BAFD4';
+            bar.style.background = col;
+            bar.style.gridColumn = `${startCol + 1} / ${startCol + spanCols + 1}`;
+
+            const text = document.createElement('span');
+            text.textContent = event.title || 'Событие';
+            bar.appendChild(text);
+
+            bar.onclick = (e) => {
+                e.stopPropagation();
+                const d = String(event.start_at || '').replace(' ', 'T');
+                const day = d ? new Date(d) : new Date();
+                if (typeof openCalendarEventModal === 'function') {
+                    openCalendarEventModal({ day, event });
+                }
+            };
+
+            allDayRow.appendChild(bar);
+        });
+
+        grid.appendChild(allDayRow);
+    }
+
+    // ── Задачи с дедлайном — тоже в all-day строке ───────────
+    const hasDeadlineTasks = days.some(day => getTasksForDay(day).length > 0);
+    if (hasDeadlineTasks) {
+        const taskCorner = document.createElement('div');
+        taskCorner.className = 'cal-allday-corner';
+        taskCorner.style.fontSize = '0.65rem';
+        taskCorner.style.color = 'var(--text-muted)';
+        taskCorner.textContent = '📌';
+        grid.appendChild(taskCorner);
+
+        const taskRow = document.createElement('div');
+        taskRow.className = 'cal-allday-row cal-tasks-allday-row';
+        taskRow.style.gridColumn = `2 / ${nCols + 2}`;
+        taskRow.style.display = 'grid';
+        taskRow.style.gridTemplateColumns = `repeat(${nCols}, 1fr)`;
+
+        days.forEach(day => {
+            const cell = document.createElement('div');
+            cell.className = 'cal-allday-bg-cell';
+            getTasksForDay(day).forEach(({ task, list }) => {
+                cell.appendChild(renderCalTask(task, list, true));
+            });
+            taskRow.appendChild(cell);
+        });
+
+        grid.appendChild(taskRow);
+    }
+
+    // ── Временные слоты ───────────────────────────────────────
     const slots = [];
     for (let h = CAL_START_HOUR; h < CAL_END_HOUR; h++) {
         for (let m = 0; m < 60; m += CAL_SLOT_MIN) {
@@ -263,19 +344,15 @@ function renderWeekGrid(grid, days) {
     }
 
     slots.forEach(slot => {
-        // Метка времени
         const timeLabel = document.createElement('div');
         timeLabel.className = 'cal-time-label' + (slot.m !== 0 ? ' sub' : '');
         timeLabel.textContent = slot.m === 0 ? slot.label : '';
         grid.appendChild(timeLabel);
 
-        // Ячейки для каждого дня
         days.forEach(day => {
             const cell = document.createElement('div');
             const isToday = toDateStr(day) === todayStr;
             cell.className = 'cal-slot-cell' + (isToday ? ' today' : '') + (slot.m !== 0 ? ' sub' : '');
-            cell.dataset.time = slot.label;
-            cell.dataset.date = toDateStr(day);
 
             cell.onclick = (e) => {
                 if (e.target.closest('.cal-task-pill') || e.target.closest('.cal-event-pill')) return;
@@ -286,33 +363,69 @@ function renderWeekGrid(grid, days) {
                 }
             };
 
-            // Рендерим задачи и события только в первый слот часа
+            // Однодневные события по времени
             if (slot.m === 0) {
-                getMergedDayItems(day)
-                    .filter(item => {
-                        if (item.kind === 'task') {
-                            // задачи без времени — показываем в 07:00
-                            return true;
-                        }
-                        // события — по времени начала
-                        const evH = item.event.start_at ? parseInt(String(item.event.start_at).slice(11,13)) : CAL_START_HOUR;
+                getSingleDayEvents(day)
+                    .filter(ev => {
+                        const evH = ev.start_at
+                            ? parseInt(String(ev.start_at).replace('T',' ').slice(11,13))
+                            : CAL_START_HOUR;
                         return evH === slot.h;
                     })
-                    .filter(item => {
-                        // задачи показываем только раз — в самом первом слоте
-                        return item.kind !== 'task' || slot.h === CAL_START_HOUR;
-                    })
-                    .forEach(item => {
-                        if (item.kind === 'task') {
-                            cell.appendChild(renderCalTask(item.task, item.list));
-                        } else {
-                            cell.appendChild(renderCalEvent(item.event, false));
-                        }
-                    });
+                    .forEach(ev => cell.appendChild(renderCalEvent(ev, false)));
             }
 
             grid.appendChild(cell);
         });
+    });
+}
+
+// ── Multi-day helpers ─────────────────────────────────────────
+
+function getMultiDayEvents(days) {
+    if (!Array.isArray(state.calendarEvents)) return [];
+    const firstDay = toDateStr(days[0]);
+    const lastDay  = toDateStr(days[days.length - 1]);
+    const result   = [];
+
+    state.calendarEvents.forEach(ev => {
+        if (!ev.start_at || !ev.end_at) return;
+        const evStart = String(ev.start_at).slice(0, 10);
+        const evEnd   = String(ev.end_at).slice(0, 10);
+
+        // Только если событие длится больше 1 дня
+        if (evStart === evEnd) return;
+
+        // Пересекается ли с текущим видом
+        if (evEnd < firstDay || evStart > lastDay) return;
+
+        // Находим startCol и spanCols в рамках видимых дней
+        let startCol = 0;
+        let spanCols = 0;
+
+        days.forEach((day, i) => {
+            const d = toDateStr(day);
+            if (d >= evStart && d <= evEnd) {
+                if (spanCols === 0) startCol = i;
+                spanCols++;
+            }
+        });
+
+        if (spanCols > 0) result.push({ event: ev, startCol, spanCols });
+    });
+
+    return result;
+}
+
+function getSingleDayEvents(day) {
+    if (!Array.isArray(state.calendarEvents)) return [];
+    const d = toDateStr(day);
+    return state.calendarEvents.filter(ev => {
+        if (!ev.start_at || !ev.end_at) return false;
+        const evStart = String(ev.start_at).slice(0, 10);
+        const evEnd   = String(ev.end_at).slice(0, 10);
+        // Только однодневные которые попадают в этот день
+        return evStart === evEnd && evStart === d;
     });
 }
 

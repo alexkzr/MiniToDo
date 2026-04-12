@@ -5612,3 +5612,84 @@ body.theme-mist .header {
 .cal-slot-cell .cal-task-text {
     font-size: 0.72rem;
 }
+
+/* ==================== MULTI-DAY EVENTS ==================== */
+
+/* All-day / multi-day row */
+.cal-allday-corner {
+    background: var(--bg-secondary);
+    border-right: 1px solid var(--border-color);
+    border-bottom: 1px solid var(--border-color);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 0.65rem;
+    color: var(--text-muted);
+    padding: 4px;
+}
+
+.cal-allday-row {
+    border-bottom: 1px solid var(--border-color);
+    padding: 3px 2px;
+    gap: 2px;
+    align-items: center;
+    position: relative;
+}
+
+.cal-allday-bg-cell {
+    border-right: 1px solid var(--border-color);
+    min-height: 24px;
+    padding: 2px 3px;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+.cal-allday-bg-cell:last-child {
+    border-right: none;
+}
+
+/* Multi-day event bar */
+.cal-multiday-bar {
+    grid-row: 1;
+    height: 22px;
+    border-radius: 4px;
+    display: flex;
+    align-items: center;
+    padding: 0 8px;
+    cursor: pointer;
+    overflow: hidden;
+    margin: 1px 2px;
+    z-index: 1;
+    transition: opacity 0.15s, filter 0.15s;
+}
+
+.cal-multiday-bar:hover {
+    filter: brightness(1.1);
+    opacity: 0.9;
+}
+
+.cal-multiday-bar span {
+    font-size: 0.72rem;
+    font-weight: 500;
+    color: #fff;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    text-shadow: 0 1px 2px rgba(0,0,0,0.2);
+}
+
+/* Tasks all-day row */
+.cal-tasks-allday-row .cal-allday-bg-cell {
+    min-height: 20px;
+}
+
+.cal-tasks-allday-row .cal-task-pill {
+    font-size: 0.7rem;
+    padding: 1px 5px;
+    height: 18px;
+}
+
+.cal-tasks-allday-row .cal-task-text {
+    font-size: 0.7rem;
+}
