@@ -17,7 +17,8 @@ const state = {
     selectionMode:   false,
     selectedTasks:   [],
     selectAll:       false,
-    calendarMode:    false
+    calendarMode:    false,
+    calendarEvents:  []
 };
 
 let telegramUser = null;

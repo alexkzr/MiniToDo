@@ -14,6 +14,9 @@ function setActiveList(listId) {
 
 function saveLocally() {
     localStorage.setItem(getStorageKey(), JSON.stringify(state.lists));
+    if (Array.isArray(state.calendarEvents)) {
+        localStorage.setItem(getCalendarEventsStorageKey(), JSON.stringify(state.calendarEvents));
+    }
 }
 
 // ==================== CREATE ====================

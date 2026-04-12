@@ -7,6 +7,10 @@ function getStorageKey() {
     return userId ? 'miniTodoBackup_web_' + userId : 'miniTodoBackup';
 }
 
+function getCalendarEventsStorageKey() {
+    return getStorageKey() + '_cal_ev';
+}
+
 async function loadUserData() {
     if (!telegramUser && !checkSession()) {
         loadLocalData();
@@ -55,8 +59,9 @@ async function loadUserData() {
         const previousActiveId = state.activeListId;
         const savedListId      = localStorage.getItem('activeListId');
 
-        state.lists        = response.lists;
-        state.isOfflineMode = false;
+        state.lists           = response.lists;
+        state.calendarEvents  = Array.isArray(response.calendar_events) ? response.calendar_events : [];
+        state.isOfflineMode   = false;
         // После response.lists
         // После response.lists
         state.lists.forEach(list => {
@@ -76,6 +81,7 @@ async function loadUserData() {
 
         // Cache to localStorage
         localStorage.setItem(getStorageKey(), JSON.stringify(response.lists));
+        localStorage.setItem(getCalendarEventsStorageKey(), JSON.stringify(state.calendarEvents));
 
         await loadTheme();
         render();
@@ -100,6 +106,14 @@ function loadLocalData() {
         }
     } else {
         createDefaultData();
+    }
+
+    try {
+        const evSaved = localStorage.getItem(getCalendarEventsStorageKey());
+        state.calendarEvents = evSaved ? JSON.parse(evSaved) : [];
+        if (!Array.isArray(state.calendarEvents)) state.calendarEvents = [];
+    } catch (e) {
+        state.calendarEvents = [];
     }
 
     const savedListId = localStorage.getItem('activeListId');

@@ -208,6 +208,47 @@ function notFound($msg = 'User not found') {
     exit();
 }
 
+/** @return string|null MySQL datetime */
+function parse_event_datetime(mixed $v): ?string {
+    if ($v === null || $v === '') {
+        return null;
+    }
+    $t = strtotime(is_string($v) ? $v : (string) $v);
+
+    return $t ? date('Y-m-d H:i:s', $t) : null;
+}
+
+/** @return list<array<string,mixed>> */
+function fetch_calendar_events_for_user(PDO $pdo, int $user_id): array {
+    try {
+        $stmt = $pdo->prepare('
+            SELECT id, title, description, color, start_at, end_at, reminder_at
+            FROM calendar_events
+            WHERE user_id = ?
+            ORDER BY start_at ASC
+        ');
+        $stmt->execute([$user_id]);
+        $out = [];
+        foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) as $row) {
+            $out[] = [
+                'id'          => (int) $row['id'],
+                'title'       => $row['title'],
+                'description' => $row['description'] ?? '',
+                'color'       => $row['color'] ?? '#7BAFD4',
+                'start_at'    => $row['start_at'],
+                'end_at'      => $row['end_at'],
+                'reminder_at' => $row['reminder_at'],
+            ];
+        }
+
+        return $out;
+    } catch (Throwable $e) {
+        error_log('calendar_events fetch: ' . $e->getMessage());
+
+        return [];
+    }
+}
+
 // ========== BOT: ADD TASK ==========
 
 if ($method === 'bot_add_task') {
@@ -570,7 +611,7 @@ if ($method === 'getLists') {
     }
 
     if ($telegram_id === null && !$user_id) {
-        echo json_encode(['lists' => [], 'user' => null]);
+        echo json_encode(['lists' => [], 'user' => null, 'calendar_events' => []]);
         exit();
     }
 
@@ -584,7 +625,10 @@ if ($method === 'getLists') {
         }
 
         $user = $stmt->fetch();
-        if (!$user) { echo json_encode(['lists' => [], 'user' => null]); exit(); }
+        if (!$user) {
+            echo json_encode(['lists' => [], 'user' => null, 'calendar_events' => []]);
+            exit();
+        }
 
         $user_id  = $user['id'];
         $userData = [
@@ -637,10 +681,143 @@ if ($method === 'getLists') {
             $list['completed_open'] = (bool)$list['completed_open'];
         }
 
-        echo json_encode(['lists' => $lists, 'user' => $userData]);
+        $calendar_events = fetch_calendar_events_for_user($pdo, (int) $user_id);
+
+        echo json_encode([
+            'lists'             => $lists,
+            'user'              => $userData,
+            'calendar_events'   => $calendar_events,
+        ]);
 
     } catch (Exception $e) {
-        echo json_encode(['lists' => [], 'user' => null]);
+        echo json_encode(['lists' => [], 'user' => null, 'calendar_events' => []]);
+    }
+    exit();
+}
+
+// ========== CALENDAR EVENTS ==========
+
+if ($method === 'createCalendarEvent') {
+    $user_id = checkSession($pdo, $input);
+    if (!$user_id) unauthorized();
+
+    $title = trim((string) ($input['title'] ?? ''));
+    if ($title === '') {
+        badRequest('Title required');
+    }
+
+    $start_at = parse_event_datetime($input['start_at'] ?? null);
+    $end_at   = parse_event_datetime($input['end_at'] ?? null);
+    if (!$start_at || !$end_at) {
+        badRequest('Invalid start_at or end_at');
+    }
+    if (strtotime($end_at) < strtotime($start_at)) {
+        badRequest('end_at must be after start_at');
+    }
+
+    $description = trim((string) ($input['description'] ?? ''));
+    $color       = trim((string) ($input['color'] ?? '#7BAFD4'));
+    if (strlen($color) > 32) {
+        $color = '#7BAFD4';
+    }
+
+    $reminder_at = parse_event_datetime($input['reminder_at'] ?? null);
+
+    try {
+        $stmt = $pdo->prepare('
+            INSERT INTO calendar_events (user_id, title, description, color, start_at, end_at, reminder_at, reminder_sent)
+            VALUES (?, ?, ?, ?, ?, ?, ?, 0)
+        ');
+        $stmt->execute([$user_id, $title, $description ?: null, $color, $start_at, $end_at, $reminder_at]);
+        echo json_encode(['success' => true, 'id' => (int) $pdo->lastInsertId()]);
+    } catch (Throwable $e) {
+        http_response_code(500);
+        echo json_encode(['error' => $e->getMessage()]);
+    }
+    exit();
+}
+
+if ($method === 'updateCalendarEvent') {
+    $user_id = checkSession($pdo, $input);
+    if (!$user_id) unauthorized();
+
+    $id = (int) ($input['id'] ?? 0);
+    if (!$id) {
+        badRequest('Missing id');
+    }
+
+    $stmt = $pdo->prepare('SELECT id, reminder_at FROM calendar_events WHERE id = ? AND user_id = ?');
+    $stmt->execute([$id, $user_id]);
+    $existing = $stmt->fetch(PDO::FETCH_ASSOC);
+    if (!$existing) {
+        notFound('Event not found');
+    }
+
+    $title = trim((string) ($input['title'] ?? ''));
+    if ($title === '') {
+        badRequest('Title required');
+    }
+
+    $start_at = parse_event_datetime($input['start_at'] ?? null);
+    $end_at   = parse_event_datetime($input['end_at'] ?? null);
+    if (!$start_at || !$end_at) {
+        badRequest('Invalid start_at or end_at');
+    }
+    if (strtotime($end_at) < strtotime($start_at)) {
+        badRequest('end_at must be after start_at');
+    }
+
+    $description = trim((string) ($input['description'] ?? ''));
+    $color       = trim((string) ($input['color'] ?? '#7BAFD4'));
+    if (strlen($color) > 32) {
+        $color = '#7BAFD4';
+    }
+
+    $reminder_at = parse_event_datetime($input['reminder_at'] ?? null);
+    $oldR        = $existing['reminder_at'] ? strtotime($existing['reminder_at']) : null;
+    $newR        = $reminder_at ? strtotime($reminder_at) : null;
+    $resetSent   = ($oldR !== $newR) ? 1 : 0;
+
+    try {
+        if ($resetSent) {
+            $stmt = $pdo->prepare('
+                UPDATE calendar_events
+                SET title = ?, description = ?, color = ?, start_at = ?, end_at = ?, reminder_at = ?, reminder_sent = 0
+                WHERE id = ? AND user_id = ?
+            ');
+            $stmt->execute([$title, $description ?: null, $color, $start_at, $end_at, $reminder_at, $id, $user_id]);
+        } else {
+            $stmt = $pdo->prepare('
+                UPDATE calendar_events
+                SET title = ?, description = ?, color = ?, start_at = ?, end_at = ?, reminder_at = ?
+                WHERE id = ? AND user_id = ?
+            ');
+            $stmt->execute([$title, $description ?: null, $color, $start_at, $end_at, $reminder_at, $id, $user_id]);
+        }
+        echo json_encode(['success' => true]);
+    } catch (Throwable $e) {
+        http_response_code(500);
+        echo json_encode(['error' => $e->getMessage()]);
+    }
+    exit();
+}
+
+if ($method === 'deleteCalendarEvent') {
+    $user_id = checkSession($pdo, $input);
+    if (!$user_id) unauthorized();
+
+    $id = (int) ($input['id'] ?? 0);
+    if (!$id) {
+        badRequest('Missing id');
+    }
+
+    try {
+        $stmt = $pdo->prepare('DELETE FROM calendar_events WHERE id = ? AND user_id = ?');
+        $stmt->execute([$id, $user_id]);
+        echo json_encode(['success' => true]);
+    } catch (Throwable $e) {
+        http_response_code(500);
+        echo json_encode(['error' => $e->getMessage()]);
     }
     exit();
 }

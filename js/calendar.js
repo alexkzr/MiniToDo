@@ -245,13 +245,21 @@ function renderWeekGrid(grid, days) {
         hdr.append(dowEl, numEl);
         col.appendChild(hdr);
 
-        // Tasks
         const tasksEl = document.createElement('div');
         tasksEl.className = 'cal-day-tasks';
+        tasksEl.onclick = (e) => {
+            if (e.target.closest('.cal-task-pill') || e.target.closest('.cal-event-pill')) return;
+            if (typeof openCalendarEventModal === 'function') {
+                openCalendarEventModal({ day: new Date(day.getTime()) });
+            }
+        };
 
-        const tasks = getTasksForDay(day);
-        tasks.forEach(({ task, list }) => {
-            tasksEl.appendChild(renderCalTask(task, list));
+        getMergedDayItems(day).forEach((item) => {
+            if (item.kind === 'task') {
+                tasksEl.appendChild(renderCalTask(item.task, item.list));
+            } else {
+                tasksEl.appendChild(renderCalEvent(item.event, false));
+            }
         });
 
         col.appendChild(tasksEl);
@@ -290,16 +298,27 @@ function renderMonthGrid(grid, days) {
         numEl.textContent = day.getDate();
         cell.appendChild(numEl);
 
-        const tasks = getTasksForDay(day);
+        cell.onclick = (e) => {
+            if (e.target.closest('.cal-task-pill') || e.target.closest('.cal-event-pill') || e.target.closest('.cal-more')) return;
+            if (typeof openCalendarEventModal === 'function') {
+                openCalendarEventModal({ day: new Date(day.getTime()) });
+            }
+        };
+
+        const items = getMergedDayItems(day);
         const maxVisible = 3;
-        tasks.slice(0, maxVisible).forEach(({ task, list }) => {
-            cell.appendChild(renderCalTask(task, list, true));
+        items.slice(0, maxVisible).forEach((item) => {
+            if (item.kind === 'task') {
+                cell.appendChild(renderCalTask(item.task, item.list, true));
+            } else {
+                cell.appendChild(renderCalEvent(item.event, true));
+            }
         });
 
-        if (tasks.length > maxVisible) {
+        if (items.length > maxVisible) {
             const more = document.createElement('div');
             more.className = 'cal-more';
-            more.textContent = `+${tasks.length - maxVisible} ещё`;
+            more.textContent = `+${items.length - maxVisible} ещё`;
             cell.appendChild(more);
         }
 
@@ -327,9 +346,37 @@ function renderCalTask(task, list, compact = false) {
 
     pill.append(dot, text);
 
-    // Click → open task modal
-    pill.onclick = () => {
+    pill.onclick = (e) => {
+        e.stopPropagation();
         if (typeof openTaskModal === 'function') openTaskModal(task.id);
+    };
+
+    return pill;
+}
+
+function renderCalEvent(event, compact = false) {
+    const pill = el('div', 'cal-event-pill' + (compact ? ' compact' : ''));
+    const col  = event.color || '#7BAFD4';
+    pill.style.borderLeftColor = col;
+    pill.style.background = col + '22';
+
+    const dot = document.createElement('span');
+    dot.className = 'cal-task-dot';
+    dot.style.background = col;
+
+    const text = document.createElement('span');
+    text.className = 'cal-task-text';
+    text.textContent = (compact ? '' : '📌 ') + (event.title || 'Событие');
+
+    pill.append(dot, text);
+
+    pill.onclick = (e) => {
+        e.stopPropagation();
+        const d = String(event.start_at || '').replace(' ', 'T');
+        const day = d ? new Date(d) : new Date();
+        if (typeof openCalendarEventModal === 'function') {
+            openCalendarEventModal({ day, event });
+        }
     };
 
     return pill;
@@ -386,6 +433,40 @@ function getTasksForDay(day) {
     }
 
     return result;
+}
+
+function eventMatchesCalendarSearch(ev) {
+    if (!state.searchQuery) return true;
+    const q = state.searchQuery.toLowerCase();
+    const t = (ev.title || '').toLowerCase();
+    const d = (ev.description || '').toLowerCase();
+    return t.includes(q) || d.includes(q);
+}
+
+function getEventsForDay(day) {
+    const d = toDateStr(day);
+    const list = state.calendarEvents || [];
+    return list.filter((ev) => {
+        if (!ev.start_at || !ev.end_at) return false;
+        const s = String(ev.start_at).slice(0, 10);
+        const e = String(ev.end_at).slice(0, 10);
+        if (d < s || d > e) return false;
+        return eventMatchesCalendarSearch(ev);
+    });
+}
+
+function getMergedDayItems(day) {
+    const items = [];
+    getTasksForDay(day).forEach(({ task, list }) => {
+        const sortKey = (task.deadline || '').replace(' ', 'T');
+        items.push({ kind: 'task', task, list, sortKey });
+    });
+    getEventsForDay(day).forEach((event) => {
+        const sortKey = String(event.start_at || '').replace(' ', 'T');
+        items.push({ kind: 'event', event, sortKey });
+    });
+    items.sort((a, b) => (a.sortKey || '').localeCompare(b.sortKey || ''));
+    return items;
 }
 
 function calBtn(label, onClick) {

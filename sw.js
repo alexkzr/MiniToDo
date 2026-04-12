@@ -1,5 +1,5 @@
 // sw.js - Service Worker для PWA
-const CACHE_NAME = 'mini-todo-v1.4.3';
+const CACHE_NAME = 'mini-todo-v1.4.4';
 
 const urlsToCache = [
   '/',
@@ -24,8 +24,9 @@ const urlsToCache = [
   '/js/taskElement.js?v=1.4.2',
   '/js/bulk.js?v=1.4.2',
   '/js/voice.js?v=1.4.2',
-  '/js/calendar.js?v=1.4.3',
-  '/js/main.js?v=1.4.3',
+  '/js/calendar.js?v=1.4.4',
+  '/js/calendarEventModal.js?v=1.4.4',
+  '/js/main.js?v=1.4.4',
   'https://cdn.jsdelivr.net/npm/tsparticles@2.12.0/tsparticles.bundle.min.js'
   
 ];

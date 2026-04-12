@@ -107,6 +107,15 @@ async function replayOne(op) {
         case 'renameList':
             return await apiRequest('renameList', { listId: params.listId, name: params.name });
 
+        case 'createCalendarEvent':
+            return await apiRequest('createCalendarEvent', params);
+
+        case 'updateCalendarEvent':
+            return await apiRequest('updateCalendarEvent', params);
+
+        case 'deleteCalendarEvent':
+            return await apiRequest('deleteCalendarEvent', { id: params.id });
+
         default:
             console.warn('Unknown queued action:', action);
     }
