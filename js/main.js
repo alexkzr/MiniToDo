@@ -114,8 +114,6 @@ function setupEventListeners() {
         e.preventDefault();
         if (state.calendarMode) {
             showTasksView();
-            document.getElementById('calendarBtn').classList.remove('active');
-            document.getElementById('tasksBtn').classList.remove('active');
         } else {
             openCalendar();
             document.getElementById('calendarBtn').classList.add('active');

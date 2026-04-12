@@ -7,6 +7,40 @@ const calState = {
     currentDate: new Date(), // anchor date
 };
 
+const calendarSplitMq = typeof window !== 'undefined'
+    ? window.matchMedia('(min-width: 768px)')
+    : { matches: false, addEventListener: () => {} };
+
+function isCalendarDesktopSplit() {
+    return calendarSplitMq.matches;
+}
+
+function taskUiNodesForCalendar() {
+    return [
+        document.querySelector('.tabs-wrapper'),
+        document.getElementById('tagFilterBar'),
+        document.getElementById('filterBar'),
+        document.querySelector('.input-wrapper'),
+        document.getElementById('taskList'),
+        document.getElementById('bulkActions'),
+        document.getElementById('completedSection'),
+    ].filter(Boolean);
+}
+
+function hideTaskUiForCalendarFullscreen() {
+    taskUiNodesForCalendar().forEach((el) => { el.style.display = 'none'; });
+}
+
+function clearTaskUiDisplayOverrides() {
+    taskUiNodesForCalendar().forEach((el) => { el.style.display = ''; });
+}
+
+if (typeof window !== 'undefined') {
+    calendarSplitMq.addEventListener('change', () => {
+        if (state.calendarMode) renderCalendar();
+    });
+}
+
 // ── Entry point ───────────────────────────────────────────────
 
 function openCalendar() {
@@ -15,36 +49,34 @@ function openCalendar() {
 }
 
 function closeCalendar() {
-    state.calendarMode = false;
-    render();
+    showTasksView();
 }
 
 function renderCalendar() {
     const app = document.getElementById('app');
     if (!app) return;
 
-    // Swap content area
     let calWrap = document.getElementById('calendarWrap');
     if (!calWrap) {
         calWrap = document.createElement('div');
         calWrap.id = 'calendarWrap';
-        app.appendChild(calWrap);
+        calWrap.className = 'calendar-wrap';
+        const row = document.getElementById('appBodyRow');
+        if (row) row.appendChild(calWrap);
+        else app.appendChild(calWrap);
     }
 
-    // Hide task UI, show calendar
-    document.getElementById('tabs-wrapper')    && (document.querySelector('.tabs-wrapper').style.display    = 'none');
-    document.getElementById('taskList')         && (document.getElementById('taskList').style.display         = 'none');
-    document.getElementById('taskInput') && (document.querySelector('.input-wrapper').style.display = 'none');
-    document.getElementById('completedSection') && (document.getElementById('completedSection').style.display = 'none');
-    document.getElementById('filterBar')        && (document.getElementById('filterBar').style.display        = 'none');
-    document.getElementById('bulkActions')      && (document.getElementById('bulkActions').style.display      = 'none');
-
-    const tabsWrapper = document.querySelector('.tabs-wrapper');
-    if (tabsWrapper) tabsWrapper.style.display = 'none';
-    const inputWrapper = document.querySelector('.input-wrapper');
-    if (inputWrapper) inputWrapper.style.display = 'none';
+    const split = isCalendarDesktopSplit();
+    if (split) {
+        app.classList.add('app--calendar-split');
+        clearTaskUiDisplayOverrides();
+    } else {
+        app.classList.remove('app--calendar-split');
+        hideTaskUiForCalendarFullscreen();
+    }
 
     calWrap.style.display = 'block';
+    calWrap.removeAttribute('aria-hidden');
     calWrap.innerHTML = '';
 
     // ── Toolbar ───────────────────────────────────────────────
@@ -341,13 +373,19 @@ function calBtn(label, onClick) {
 function showTasksView() {
     state.calendarMode = false;
 
-    const calWrap = document.getElementById('calendarWrap');
-    if (calWrap) calWrap.style.display = 'none';
+    const app = document.getElementById('app');
+    if (app) app.classList.remove('app--calendar-split');
 
-    const tabsWrapper = document.querySelector('.tabs-wrapper');
-    if (tabsWrapper) tabsWrapper.style.display = '';
-    const inputWrapper = document.querySelector('.input-wrapper');
-    if (inputWrapper) inputWrapper.style.display = '';
+    const calWrap = document.getElementById('calendarWrap');
+    if (calWrap) {
+        calWrap.style.display = 'none';
+        calWrap.setAttribute('aria-hidden', 'true');
+    }
+
+    clearTaskUiDisplayOverrides();
+
+    document.getElementById('tasksBtn')?.classList.add('active');
+    document.getElementById('calendarBtn')?.classList.remove('active');
 
     render();
 }
