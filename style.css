@@ -5199,6 +5199,14 @@ body.theme-mist .header {
     display: flex;
     flex-direction: column;
     gap: 4px;
+    min-height: 80px;   /* всегда есть куда кликнуть */
+    cursor: pointer;    /* подсказывает что можно нажать */
+    flex: 1;
+}
+
+.cal-day-tasks:hover {
+    background: var(--bg-secondary);
+    border-radius: 0 0 var(--radius-md) var(--radius-md);
 }
 
 /* ── Month grid ── */
@@ -5222,9 +5230,15 @@ body.theme-mist .header {
     background: var(--bg-primary);
     border-radius: var(--radius-md);
     border: 1px solid var(--border-color);
-    min-height: 80px;
+    min-height: 90px;
     padding: 6px;
     overflow: hidden;
+    cursor: pointer;
+}
+
+.cal-month-cell:hover {
+    border-color: var(--accent-primary);
+    background: var(--bg-secondary);
 }
 
 .cal-month-cell.today {
