@@ -344,6 +344,30 @@ function toDateStr(date) {
     return `${y}-${m}-${d}`;
 }
 
+/** Same “lens” as the task list (filters.js + render.js) so calendar cells stay in sync. */
+function taskMatchesCalendarFilters(task) {
+    if (state.activeTag && !task.tags?.includes(state.activeTag)) {
+        return false;
+    }
+    if (state.activeDeadline) {
+        const t = task.deadline ? String(task.deadline).slice(0, 10) : '';
+        const f = String(state.activeDeadline).slice(0, 10);
+        if (t !== f) {
+            return false;
+        }
+    }
+    if (state.searchQuery) {
+        const q = state.searchQuery.toLowerCase();
+        const hit = task.text?.toLowerCase().includes(q)
+            || task.notes?.toLowerCase().includes(q)
+            || task.tags?.some(tag => tag.toLowerCase().includes(q));
+        if (!hit) {
+            return false;
+        }
+    }
+    return true;
+}
+
 function getTasksForDay(day) {
     const dateStr = toDateStr(day);
     const result  = [];
@@ -351,9 +375,13 @@ function getTasksForDay(day) {
     for (const list of state.lists) {
         if (!list.tasks) continue;
         for (const task of list.tasks) {
-            if (task.deadline && task.deadline.slice(0, 10) === dateStr) {
-                result.push({ task, list });
+            if (!task.deadline || task.deadline.slice(0, 10) !== dateStr) {
+                continue;
             }
+            if (!taskMatchesCalendarFilters(task)) {
+                continue;
+            }
+            result.push({ task, list });
         }
     }
 

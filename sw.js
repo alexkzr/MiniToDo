@@ -1,5 +1,5 @@
 // sw.js - Service Worker для PWA
-const CACHE_NAME = 'mini-todo-v1.4.2';
+const CACHE_NAME = 'mini-todo-v1.4.3';
 
 const urlsToCache = [
   '/',
@@ -24,7 +24,8 @@ const urlsToCache = [
   '/js/taskElement.js?v=1.4.2',
   '/js/bulk.js?v=1.4.2',
   '/js/voice.js?v=1.4.2',
-  '/js/main.js?v=1.4.2',
+  '/js/calendar.js?v=1.4.3',
+  '/js/main.js?v=1.4.3',
   'https://cdn.jsdelivr.net/npm/tsparticles@2.12.0/tsparticles.bundle.min.js'
   
 ];
@@ -51,33 +52,44 @@ self.addEventListener('activate', event => {
 });
 
 // Перехват запросов
-// Перехват запросов
 self.addEventListener('fetch', event => {
-  if (event.request.url.startsWith('chrome-extension://')) return;
+  const url = event.request.url;
+  if (url.startsWith('chrome-extension://')) return;
+
+  // API всегда из сети: не смешиваем с Cache Storage (иначе POST / ошибки fetch дают «Uncaught (in promise) Failed to fetch»)
+  if (url.includes('/api.php')) {
+    event.respondWith(
+      fetch(event.request).catch((err) => {
+        console.error('[SW] api.php fetch failed:', event.request.method, url, err);
+        return Response.error();
+      })
+    );
+    return;
+  }
 
   event.respondWith(
-    caches.match(event.request).then(cachedResponse => {
-      // Если есть в кэше — отдаём сразу
+    caches.match(event.request).then((cachedResponse) => {
       if (cachedResponse) return cachedResponse;
 
-      // Если нет — идём в сеть
-      return fetch(event.request).then(networkResponse => {
-        // Проверяем, что ответ валидный
-        if (!networkResponse || networkResponse.status !== 200 || networkResponse.type !== 'basic') {
+      return fetch(event.request)
+        .then((networkResponse) => {
+          if (!networkResponse || networkResponse.status !== 200 || networkResponse.type !== 'basic') {
+            return networkResponse;
+          }
+
+          if (event.request.method === 'GET' && !url.includes('/api.php')) {
+            const responseToCache = networkResponse.clone();
+            caches.open(CACHE_NAME).then((cache) => {
+              cache.put(event.request, responseToCache);
+            });
+          }
+
           return networkResponse;
-        }
-
-        // Кэшируем только GET, не трогаем API
-        if (event.request.method === 'GET' && !event.request.url.includes('/api.php')) {
-          // Клонируем ответ ДО того, как отдадим его браузеру
-          const responseToCache = networkResponse.clone();
-          caches.open(CACHE_NAME).then(cache => {
-            cache.put(event.request, responseToCache);
-          });
-        }
-
-        return networkResponse;
-      });
+        })
+        .catch((err) => {
+          console.error('[SW] fetch failed:', url, err);
+          return Response.error();
+        });
     })
   );
 });

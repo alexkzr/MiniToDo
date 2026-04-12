@@ -8,6 +8,9 @@ function render() {
     renderTabs();
     renderFilterBar();
     renderTasks();
+    if (state.calendarMode && typeof renderCalendar === 'function') {
+        renderCalendar();
+    }
 }
 
 function renderOfflineBanner() {
