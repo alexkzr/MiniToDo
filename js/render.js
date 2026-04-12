@@ -26,14 +26,29 @@ function renderOfflineBanner() {
 
 // ==================== LIST COLOR ====================
 
-function listColor(id) {
-    const hue = (id * 137) % 360;
-    return `hsl(${hue}, 55%, 72%)`;
+const PASTEL_COLORS = [
+    '#7EB8A0', // зелёный
+    '#7BAFD4', // синий
+    '#A78BC4', // фиолетовый
+    '#D4849A', // розовый
+    '#D4A76A', // оранжевый
+    '#C4C46A', // жёлтый
+    '#6AC4C4', // бирюзовый
+    '#C47E6A', // терракота
+    '#8AB4D4', // голубой
+    '#B4A07E', // бежевый
+    '#9AC47E', // салатовый
+    '#C47EA8', // малиновый
+];
+
+function listColor(id, customColor) {
+    if (customColor) return customColor;
+    return PASTEL_COLORS[id % PASTEL_COLORS.length];
 }
 
-function listColorBg(id) {
-    const hue = (id * 137) % 360;
-    return `hsl(${hue}, 55%, 92%)`;
+function listColorBg(id, customColor) {
+    const hex = listColor(id, customColor);
+    return hex + '28'; // ~15% opacity
 }
 
 // ==================== TABS ====================
@@ -59,13 +74,14 @@ function renderTabs() {
     sorted.forEach((list, i) => {
         const tab = document.createElement('div');
         const isActive = list.id === state.activeListId;
+        const color = listColor(list.id, list.color);
         tab.className = 'tab' + (isActive ? ' active' : '');
         tab.setAttribute('data-list-id', list.id);
 
         // Color dot
         const dot = document.createElement('span');
         dot.className = 'tab-color-dot';
-        dot.style.background = listColor(list.id);
+        dot.style.background = color;
         tab.appendChild(dot);
 
         // Label
@@ -73,8 +89,11 @@ function renderTabs() {
         label.textContent = isActive ? list.name : String(i + 1);
         tab.appendChild(label);
 
+        // Active tab — colored border + tinted background
         if (isActive) {
-            tab.style.borderBottomColor = listColor(list.id);
+            tab.style.borderBottomColor = color;
+            tab.style.background = listColorBg(list.id, list.color);
+            tab.style.color = color;
         }
 
         tab.onclick = function(e) {

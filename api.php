@@ -876,6 +876,7 @@ if ($method === 'renameList') {
 
     $listId = $input['listId'] ?? 0;
     $name   = $input['name']   ?? '';
+    $color  = $input['color']  ?? null;
     if (!$listId || !$name) badRequest();
 
     $user = resolveUser($pdo, $user_id, $input['telegram_id'] ?? 0);
@@ -883,8 +884,8 @@ if ($method === 'renameList') {
     $user_id = $user['id'];
 
     try {
-        $stmt = $pdo->prepare("UPDATE task_lists SET name = ? WHERE id = ? AND user_id = ?");
-        $stmt->execute([$name, $listId, $user_id]);
+        $stmt = $pdo->prepare("UPDATE task_lists SET name = ?, color = ? WHERE id = ? AND user_id = ?");
+        $stmt->execute([$name, $color, $listId, $user_id]);
         echo json_encode(['success' => true]);
     } catch (Exception $e) {
         http_response_code(500);
@@ -892,7 +893,6 @@ if ($method === 'renameList') {
     }
     exit();
 }
-
 // ========== LOGIN WITH CODE ==========
 
 if ($method === 'loginWithCode') {

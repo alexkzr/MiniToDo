@@ -59,29 +59,63 @@ async function renameList() {
     const list = getActiveList();
     if (!list) return;
 
+    const currentColor = list.color || null;
+    let selectedColor = currentColor;
+
+    const paletteHTML = `
+        <div style="margin-top:12px;">
+            <div style="font-size:0.78rem;color:var(--text-secondary);margin-bottom:8px;font-weight:600;text-transform:uppercase;letter-spacing:0.04em;">Цвет списка</div>
+            <div style="display:flex;flex-wrap:wrap;gap:8px;">
+                ${PASTEL_COLORS.map(c => `
+                    <div onclick="selectListColor('${c}')"
+                         data-color="${c}"
+                         style="width:28px;height:28px;border-radius:50%;background:${c};cursor:pointer;border:3px solid ${c === currentColor ? '#fff' : 'transparent'};box-shadow:${c === currentColor ? '0 0 0 2px ' + c : 'none'};transition:all 0.15s;">
+                    </div>
+                `).join('')}
+            </div>
+        </div>
+    `;
+
     openModal({
         title: 'Переименовать список',
         value: list.name,
+        showExtra: true,
+        extraHTML: paletteHTML,
         onConfirm: async function(newName) {
+            // Get selected color from palette
+            const selected = document.querySelector('[data-color].color-selected');
+            if (selected) selectedColor = selected.dataset.color;
+
             if (!state.isOfflineMode && (telegramUser || checkSession())) {
                 try {
-                    await apiRequest('renameList', { listId: list.id, name: newName });
+                    await apiRequest('renameList', { listId: list.id, name: newName, color: selectedColor });
+                    if (selectedColor) list.color = selectedColor;
                     await loadUserData();
                     setActiveList(list.id);
                 } catch (error) {
                     console.error('Rename list error:', error);
-                    renameListLocal(list.id, newName);
+                    renameListLocal(list.id, newName, selectedColor);
                 }
             } else {
-                renameListLocal(list.id, newName);
+                renameListLocal(list.id, newName, selectedColor);
             }
         }
     });
+
+    // Wire up color selection after modal renders
+    setTimeout(() => {
+        document.querySelectorAll('[data-color]').forEach(el => {
+            el.onclick = () => selectListColor(el.dataset.color);
+        });
+    }, 50);
 }
 
-function renameListLocal(listId, newName) {
+function renameListLocal(listId, newName, color) {
     const list = state.lists.find(l => l.id === listId);
-    if (list) list.name = newName;
+    if (list) {
+        list.name = newName;
+        if (color) list.color = color;
+    }
     saveLocally();
     render();
 }
@@ -119,4 +153,20 @@ function deleteListLocal(listId) {
     if (state.lists.length > 0) setActiveList(state.lists[0].id);
     saveLocally();
     render();
+}
+// ==================== COLOR PICKER HELPER ====================
+
+function selectListColor(color) {
+    document.querySelectorAll('[data-color]').forEach(el => {
+        const c = el.dataset.color;
+        el.style.border = '3px solid transparent';
+        el.style.boxShadow = 'none';
+        el.classList.remove('color-selected');
+    });
+    const selected = document.querySelector(`[data-color="${color}"]`);
+    if (selected) {
+        selected.style.border = '3px solid #fff';
+        selected.style.boxShadow = '0 0 0 2px ' + color;
+        selected.classList.add('color-selected');
+    }
 }
