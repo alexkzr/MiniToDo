@@ -316,52 +316,6 @@ function renderWeekGrid(grid, days) {
     });
 }
 
-        // Header
-        const hdr = document.createElement('div');
-        hdr.className = 'cal-day-hdr';
-
-        const dowEl = document.createElement('span');
-        dowEl.className = 'cal-dow';
-        dowEl.textContent = dayNames[(day.getDay() + 6) % 7];
-
-        const numEl = document.createElement('span');
-        numEl.className = 'cal-day-num';
-        numEl.textContent = day.getDate();
-
-        hdr.append(dowEl, numEl);
-
-        // "+" button in header
-        const addBtn = document.createElement('button');
-        addBtn.className = 'cal-day-add-btn';
-        addBtn.textContent = '+';
-        addBtn.title = 'Добавить событие';
-        addBtn.onclick = (e) => {
-            e.stopPropagation();
-            if (typeof openCalendarEventModal === 'function') {
-                openCalendarEventModal({ day: new Date(day.getTime()) });
-            }
-        };
-        hdr.appendChild(addBtn);
-
-        col.appendChild(hdr);
-
-        const tasksEl = document.createElement('div');
-        tasksEl.className = 'cal-day-tasks';
-        tasksEl.onclick = (e) => {
-            if (e.target.closest('.cal-task-pill') || e.target.closest('.cal-event-pill')) return;
-            if (typeof openCalendarEventModal === 'function') {
-                openCalendarEventModal({ day: new Date(day.getTime()) });
-            }
-        };
-
-        getMergedDayItems(day).forEach((item) => {
-            if (item.kind === 'task') {
-                tasksEl.appendChild(renderCalTask(item.task, item.list));
-            } else {
-                tasksEl.appendChild(renderCalEvent(item.event, false));
-            }
-        });
-
 // ── Month grid ────────────────────────────────────────────────
 
 function renderMonthGrid(grid, days) {
