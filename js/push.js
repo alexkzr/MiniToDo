@@ -1,8 +1,24 @@
 // push.js — Web Push Notifications for Mini Todo
-// Depends on: state.js, api.js
+// Depends on: state.js, api.js (API_URL)
 // Requires: service worker with push handler (sw.js)
+// Public VAPID key: set window.__MINI_TODO_VAPID_PUBLIC_KEY__ or load from api.php?method=publicConfig (.env VAPID_PUBLIC_KEY)
 
-const VAPID_PUBLIC_KEY = 'BJowIEaqIVvAQLx2z4XUqIsyJy7Pi6kReT-albRqe5U_Jxg9wDeTrDzstB12YfqjOqIXp1UvWYZGGCOcjUL8SuQ';
+let vapidPublicKeyCache = null;
+
+async function getVapidPublicKey() {
+    if (typeof window !== 'undefined' && window.__MINI_TODO_VAPID_PUBLIC_KEY__) {
+        return window.__MINI_TODO_VAPID_PUBLIC_KEY__;
+    }
+    if (vapidPublicKeyCache) {
+        return vapidPublicKeyCache;
+    }
+    const api = typeof API_URL !== 'undefined' ? API_URL : '/api.php';
+    const sep = api.includes('?') ? '&' : '?';
+    const res = await fetch(`${api}${sep}method=publicConfig`, { method: 'GET', credentials: 'same-origin' });
+    const data = await res.json().catch(() => ({}));
+    vapidPublicKeyCache = data.vapidPublicKey || '';
+    return vapidPublicKeyCache;
+}
 
 // ── Helpers ───────────────────────────────────────────────────
 
@@ -39,10 +55,15 @@ async function subscribeToPush() {
     }
 
     try {
+        const vapidKey = await getVapidPublicKey();
+        if (!vapidKey) {
+            showNotification('❌ Не настроен VAPID ключ на сервере');
+            return false;
+        }
         const reg = await navigator.serviceWorker.ready;
         const subscription = await reg.pushManager.subscribe({
             userVisibleOnly: true,
-            applicationServerKey: urlBase64ToUint8Array(VAPID_PUBLIC_KEY)
+            applicationServerKey: urlBase64ToUint8Array(vapidKey)
         });
 
         // Send subscription to server

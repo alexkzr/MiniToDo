@@ -8,10 +8,28 @@ if (!file_exists($env_file)) {
     die('.env file not found');
 }
 
-foreach (file($env_file, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES) as $line) {
-    if (str_starts_with(trim($line), '#') || !str_contains($line, '=')) continue;
-    [$key, $value] = explode('=', $line, 2);
-    $_ENV[trim($key)] = trim($value);
+$env_raw = file_get_contents($env_file);
+if ($env_raw === false) {
+    die('.env file not readable');
+}
+// Strip UTF-8 BOM if present
+if (str_starts_with($env_raw, "\xEF\xBB\xBF")) {
+    $env_raw = substr($env_raw, 3);
+}
+foreach (explode("\n", $env_raw) as $line) {
+    $line = trim($line);
+    if ($line === '' || str_starts_with($line, '#')) {
+        continue;
+    }
+    $eq = strpos($line, '=');
+    if ($eq === false) {
+        continue;
+    }
+    $key   = trim(substr($line, 0, $eq));
+    $value = trim(substr($line, $eq + 1));
+    if ($key !== '') {
+        $_ENV[$key] = $value;
+    }
 }
 
 // ========== CONSTANTS ==========
@@ -30,6 +48,8 @@ define('YANDEX_CLIENT_ID',    $_ENV['YANDEX_CLIENT_ID']);
 define('YANDEX_CLIENT_SECRET',$_ENV['YANDEX_CLIENT_SECRET']);
 
 define('PROXYAPI_TOKEN',      $_ENV['PROXYAPI_TOKEN']);
+
+// Optional: CORS_ALLOWED_ORIGINS=https://askraft.ru,http://127.0.0.1:5500 (comma-separated) or * — see api.php send_api_cors_headers
 
 define('VAPID_PUBLIC_KEY', $_ENV['VAPID_PUBLIC_KEY'] ?? '');
 define('VAPID_PRIVATE_KEY', $_ENV['VAPID_PRIVATE_KEY'] ?? '');

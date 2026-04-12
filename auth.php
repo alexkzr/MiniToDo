@@ -10,6 +10,9 @@ function loginUser($userId, $userName, $provider = 'web') {
         $sessionToken = bin2hex(random_bytes(32));
         $expires = date('Y-m-d H:i:s', strtotime('+30 days'));
         
+        $stmt = $pdo->prepare("DELETE FROM user_sessions WHERE user_id = ? AND expires_at < NOW()");
+        $stmt->execute([$userId]);
+
         $stmt = $pdo->prepare("INSERT INTO user_sessions (user_id, session_token, expires_at) VALUES (?, ?, ?)");
         $stmt->execute([$userId, $sessionToken, $expires]);
         
@@ -88,10 +91,13 @@ if ($provider === 'telegram') {
             $user_id = $user['id'];
         }
         
-        // Создаем сессию
+        // Создаем сессию (очищаем старые сессии этого пользователя, чтобы не копились строки)
         $sessionToken = bin2hex(random_bytes(32));
         $expires = date('Y-m-d H:i:s', strtotime('+30 days'));
-        
+
+        $stmt = $pdo->prepare("DELETE FROM user_sessions WHERE user_id = ?");
+        $stmt->execute([$user_id]);
+
         $stmt = $pdo->prepare("INSERT INTO user_sessions (user_id, session_token, expires_at) VALUES (?, ?, ?)");
         $stmt->execute([$user_id, $sessionToken, $expires]);
         

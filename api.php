@@ -1,8 +1,116 @@
 <?php
 require_once 'config.php';
 
+// ========== HELPERS (CORS, headers, validation) ==========
+
+/** @return list<string> */
+function api_cors_allowed_origins(): array {
+    $raw = $_ENV['CORS_ALLOWED_ORIGINS'] ?? 'https://askraft.ru';
+    $raw = trim($raw);
+    if ($raw === '' || $raw === '*') {
+        return ['*'];
+    }
+    return array_values(array_filter(array_map('trim', explode(',', $raw))));
+}
+
+function send_api_cors_headers(): void {
+    static $sent = false;
+    if ($sent) {
+        return;
+    }
+    $sent = true;
+
+    $allowed = api_cors_allowed_origins();
+    if (in_array('*', $allowed, true)) {
+        header('Access-Control-Allow-Origin: *');
+        return;
+    }
+
+    $origin = $_SERVER['HTTP_ORIGIN'] ?? '';
+    if ($origin !== '' && in_array($origin, $allowed, true)) {
+        header('Access-Control-Allow-Origin: ' . $origin);
+        header('Vary: Origin');
+    } elseif ($origin === '' && $allowed !== []) {
+        // Same-origin / non-browser clients without Origin
+        header('Access-Control-Allow-Origin: ' . $allowed[0]);
+    }
+}
+
+function get_request_headers(): array {
+    if (function_exists('getallheaders')) {
+        $h = getallheaders();
+        if ($h !== false) {
+            return $h;
+        }
+    }
+    $headers = [];
+    foreach ($_SERVER as $name => $value) {
+        if (!is_string($name) || !is_string($value)) {
+            continue;
+        }
+        if (str_starts_with($name, 'HTTP_')) {
+            $key = str_replace(' ', '-', ucwords(strtolower(str_replace('_', ' ', substr($name, 5)))));
+            $headers[$key] = $value;
+        } elseif (in_array($name, ['CONTENT_TYPE', 'CONTENT_LENGTH'], true)) {
+            $headers[str_replace('_', '-', ucwords(strtolower($name), '_'))] = $value;
+        }
+    }
+    return $headers;
+}
+
+function normalize_telegram_id(mixed $v): ?int {
+    if ($v === null || $v === '' || $v === false) {
+        return null;
+    }
+    if (is_array($v) || is_object($v)) {
+        return null;
+    }
+    $i = filter_var($v, FILTER_VALIDATE_INT);
+    if ($i === false || $i <= 0) {
+        return null;
+    }
+    return $i;
+}
+
+/** @return array<string, string> maps provider key to DB column name */
+function oauth_provider_id_columns(): array {
+    return [
+        'telegram' => 'telegram_id',
+        'google'   => 'google_id',
+        'yandex'   => 'yandex_id',
+        'vk'       => 'vk_id',
+    ];
+}
+
+function rate_limit_bot_add_task(int $telegram_id): bool {
+    $dir = __DIR__ . '/data/ratelimit';
+    if (!is_dir($dir) && !@mkdir($dir, 0755, true)) {
+        return true;
+    }
+    $path   = $dir . '/bot_' . $telegram_id . '.txt';
+    $now    = time();
+    $window = 60;
+    $max    = 40;
+    $lines  = @file($path, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES) ?: [];
+    $recent = [];
+    foreach ($lines as $line) {
+        $t = (int) $line;
+        if ($t >= $now - $window) {
+            $recent[] = $t;
+        }
+    }
+    if (count($recent) >= $max) {
+        return false;
+    }
+    $recent[] = $now;
+    @file_put_contents($path, implode("\n", $recent) . "\n", LOCK_EX);
+
+    return true;
+}
+
+send_api_cors_headers();
+
 header('Content-Type: application/json');
-header('Access-Control-Allow-Origin: *');
 header('Access-Control-Allow-Methods: GET, POST, PUT, DELETE, OPTIONS');
 header('Access-Control-Allow-Headers: Content-Type, Authorization');
 
@@ -14,44 +122,57 @@ if ($_SERVER['REQUEST_METHOD'] === 'OPTIONS') {
 $method = $_GET['method'] ?? '';
 $input  = json_decode(file_get_contents('php://input'), true) ?? [];
 
+if ($method === 'publicConfig') {
+    echo json_encode([
+        'vapidPublicKey' => defined('VAPID_PUBLIC_KEY') ? VAPID_PUBLIC_KEY : '',
+    ]);
+    exit();
+}
+
 // ========== HELPERS ==========
 
-function checkSession($pdo) {
-    $input   = json_decode(file_get_contents('php://input'), true) ?? [];
-    $headers = getallheaders();
+function checkSession($pdo, array $input) {
+    $headers = get_request_headers();
 
-    // Telegram Mini App — trust telegram_id directly
+    // Telegram Mini App — trust telegram_id directly (must be positive int)
     if (!empty($input['telegram_id'])) {
-        $stmt = $pdo->prepare("SELECT id FROM users WHERE telegram_id = ?");
-        $stmt->execute([$input['telegram_id']]);
-        $user = $stmt->fetch();
-        if ($user) return $user['id'];
+        $tid = normalize_telegram_id($input['telegram_id']);
+        if ($tid !== null) {
+            $stmt = $pdo->prepare('SELECT id FROM users WHERE telegram_id = ?');
+            $stmt->execute([$tid]);
+            $user = $stmt->fetch();
+            if ($user) {
+                return (int) $user['id'];
+            }
+        }
     }
 
     // Session token — body, then cookie, then header
     $token = $input['session_token']
-          ?? $_COOKIE['session_token']
-          ?? $headers['X-Session-Token']
-          ?? null;
+          ?? ($_COOKIE['session_token'] ?? null)
+          ?? ($headers['X-Session-Token'] ?? null);
 
-    if (!$token) return null;
+    if (!$token) {
+        return null;
+    }
 
-    $stmt = $pdo->prepare("
+    $stmt = $pdo->prepare('
         SELECT user_id FROM user_sessions
         WHERE session_token = ? AND expires_at > NOW()
-    ");
+    ');
     $stmt->execute([$token]);
     $session = $stmt->fetch();
 
-    return $session ? $session['user_id'] : null;
+    return $session ? (int) $session['user_id'] : null;
 }
 
 function resolveUser($pdo, $user_id, $telegram_id) {
-    if ($telegram_id) {
-        $stmt = $pdo->prepare("SELECT id FROM users WHERE telegram_id = ?");
-        $stmt->execute([$telegram_id]);
+    $tid = normalize_telegram_id($telegram_id);
+    if ($tid !== null) {
+        $stmt = $pdo->prepare('SELECT id FROM users WHERE telegram_id = ?');
+        $stmt->execute([$tid]);
     } else {
-        $stmt = $pdo->prepare("SELECT id FROM users WHERE id = ?");
+        $stmt = $pdo->prepare('SELECT id FROM users WHERE id = ?');
         $stmt->execute([$user_id]);
     }
     return $stmt->fetch();
@@ -90,11 +211,22 @@ function notFound($msg = 'User not found') {
 // ========== BOT: ADD TASK ==========
 
 if ($method === 'bot_add_task') {
-    $telegram_id = $input['telegram_id'] ?? 0;
-    $text        = $input['text'] ?? '';
+    $telegram_id = normalize_telegram_id($input['telegram_id'] ?? 0);
+    $text         = $input['text'] ?? '';
 
-    if (!$text)        { echo json_encode(['error' => 'No text provided']);     exit(); }
-    if (!$telegram_id) { echo json_encode(['error' => 'No telegram_id provided']); exit(); }
+    if (!$text) {
+        echo json_encode(['error' => 'No text provided']);
+        exit();
+    }
+    if ($telegram_id === null) {
+        echo json_encode(['error' => 'Invalid telegram_id']);
+        exit();
+    }
+    if (!rate_limit_bot_add_task($telegram_id)) {
+        http_response_code(429);
+        echo json_encode(['error' => 'Too many requests, try again later']);
+        exit();
+    }
 
     try {
         $stmt = $pdo->prepare("SELECT id FROM users WHERE telegram_id = ?");
@@ -153,7 +285,7 @@ if ($method === 'bot_add_task') {
 // ========== MERGE ACCOUNTS ==========
 
 if ($method === 'mergeAccounts') {
-    $user_id = checkSession($pdo);
+    $user_id = checkSession($pdo, $input);
     if (!$user_id) unauthorized();
 
     $primary_user_id = $user_id;
@@ -269,7 +401,7 @@ if ($method === 'mergeAccounts') {
 // ========== TRANSCRIBE (WHISPER) ==========
 
 if ($method === 'transcribe') {
-    $user_id = checkSession($pdo);
+    $user_id = checkSession($pdo, $input);
     if (!$user_id) unauthorized();
 
     if (!isset($_FILES['audio']))          { echo json_encode(['error' => 'No audio file']);    exit(); }
@@ -311,15 +443,20 @@ if ($method === 'transcribe') {
 // ========== UNLINK ACCOUNT ==========
 
 if ($method === 'unlinkAccount') {
-    $user_id = checkSession($pdo);
+    $user_id = checkSession($pdo, $input);
     if (!$user_id) unauthorized();
 
     $provider = $input['provider'] ?? '';
     if (!$provider) badRequest('No provider specified');
 
+    $columns = oauth_provider_id_columns();
+    if (!isset($columns[$provider])) {
+        badRequest('Invalid provider');
+    }
+    $field = $columns[$provider];
+
     try {
-        $field = $provider . '_id';
-        $stmt  = $pdo->prepare("UPDATE users SET $field = NULL WHERE id = ?");
+        $stmt = $pdo->prepare("UPDATE users SET `$field` = NULL WHERE id = ?");
         $stmt->execute([$user_id]);
         echo json_encode(['success' => true]);
     } catch (Exception $e) {
@@ -332,7 +469,7 @@ if ($method === 'unlinkAccount') {
 // ========== CREATE LIST ==========
 
 if ($method === 'createList') {
-    $user_id = checkSession($pdo);
+    $user_id = checkSession($pdo, $input);
     if (!$user_id) unauthorized();
 
     $name = $input['name'] ?? 'Новый список';
@@ -359,7 +496,7 @@ if ($method === 'createList') {
 // ========== REORDER LISTS ==========
 
 if ($method === 'reorderLists') {
-    $user_id = checkSession($pdo);
+    $user_id = checkSession($pdo, $input);
     if (!$user_id) unauthorized();
 
     $listIds = $input['listIds'] ?? [];
@@ -385,7 +522,7 @@ if ($method === 'reorderLists') {
 // ========== DELETE LIST ==========
 
 if ($method === 'deleteList') {
-    $user_id = checkSession($pdo);
+    $user_id = checkSession($pdo, $input);
     if (!$user_id) unauthorized();
 
     $listId = $input['listId'] ?? 0;
@@ -409,16 +546,17 @@ if ($method === 'deleteList') {
 // ========== GET LISTS ==========
 
 if ($method === 'getLists') {
-    $telegram_id = $input['telegram_id'] ?? 0;
-    $userData    = null;
+    $user_id       = null;
+    $telegram_id   = normalize_telegram_id($input['telegram_id'] ?? 0);
+    $userData      = null;
 
-    if (!$telegram_id) {
-        $user_id = checkSession($pdo);
+    if ($telegram_id === null) {
+        $user_id = checkSession($pdo, $input);
         if ($user_id) {
             $stmt = $pdo->prepare("SELECT telegram_id, first_name, email, auth_provider, google_id, yandex_id FROM users WHERE id = ?");
             $stmt->execute([$user_id]);
             $user        = $stmt->fetch();
-            $telegram_id = $user['telegram_id'] ?? 0;
+            $telegram_id = normalize_telegram_id($user['telegram_id'] ?? 0);
             $userData    = [
                 'id'            => $user_id,
                 'first_name'    => $user['first_name']    ?? '',
@@ -431,13 +569,13 @@ if ($method === 'getLists') {
         }
     }
 
-    if (!$telegram_id && !$user_id) {
+    if ($telegram_id === null && !$user_id) {
         echo json_encode(['lists' => [], 'user' => null]);
         exit();
     }
 
     try {
-        if ($telegram_id) {
+        if ($telegram_id !== null) {
             $stmt = $pdo->prepare("SELECT id, first_name, email, auth_provider, telegram_id, google_id, yandex_id FROM users WHERE telegram_id = ?");
             $stmt->execute([$telegram_id]);
         } else {
@@ -510,7 +648,7 @@ if ($method === 'getLists') {
 // ========== ADD TASK ==========
 
 if ($method === 'addTask') {
-    $user_id = checkSession($pdo);
+    $user_id = checkSession($pdo, $input);
     if (!$user_id) unauthorized();
 
     $listId = $input['listId'] ?? 0;
@@ -540,7 +678,7 @@ if ($method === 'addTask') {
 // ========== TOGGLE TASK ==========
 
 if ($method === 'toggleTask') {
-    $user_id = checkSession($pdo);
+    $user_id = checkSession($pdo, $input);
     if (!$user_id) unauthorized();
 
     $taskId = $input['taskId'] ?? 0;
@@ -567,7 +705,7 @@ if ($method === 'toggleTask') {
 // ========== DELETE TASK ==========
 
 if ($method === 'deleteTask') {
-    $user_id = checkSession($pdo);
+    $user_id = checkSession($pdo, $input);
     if (!$user_id) unauthorized();
 
     $taskId = $input['taskId'] ?? 0;
@@ -594,7 +732,7 @@ if ($method === 'deleteTask') {
 // ========== UPDATE TASK ==========
 
 if ($method === 'updateTask') {
-    $user_id = checkSession($pdo);
+    $user_id = checkSession($pdo, $input);
     if (!$user_id) unauthorized();
 
     $taskId = $input['taskId'] ?? 0;
@@ -674,7 +812,7 @@ if ($method === 'updateTask') {
 // ========== CLEAR COMPLETED ==========
 
 if ($method === 'clearCompleted') {
-    $user_id = checkSession($pdo);
+    $user_id = checkSession($pdo, $input);
     if (!$user_id) unauthorized();
 
     $listId = $input['listId'] ?? 0;
@@ -702,7 +840,7 @@ if ($method === 'clearCompleted') {
 // ========== ADD TAG ==========
 
 if ($method === 'addTag') {
-    $user_id = checkSession($pdo);
+    $user_id = checkSession($pdo, $input);
     if (!$user_id) unauthorized();
 
     $taskId  = $input['taskId']  ?? 0;
@@ -735,7 +873,7 @@ if ($method === 'addTag') {
 // ========== REMOVE TAG ==========
 
 if ($method === 'removeTag') {
-    $user_id = checkSession($pdo);
+    $user_id = checkSession($pdo, $input);
     if (!$user_id) unauthorized();
 
     $taskId  = $input['taskId']  ?? 0;
@@ -760,7 +898,7 @@ if ($method === 'removeTag') {
 // ========== GET SETTINGS ==========
 
 if ($method === 'getSettings') {
-    $user_id = checkSession($pdo);
+    $user_id = checkSession($pdo, $input);
     if (!$user_id) { echo json_encode(['theme' => 'linen']); exit(); }
 
     $user = resolveUser($pdo, $user_id, $input['telegram_id'] ?? 0);
@@ -781,7 +919,7 @@ if ($method === 'getSettings') {
 // ========== UPDATE SETTINGS ==========
 
 if ($method === 'updateSettings') {
-    $user_id = checkSession($pdo);
+    $user_id = checkSession($pdo, $input);
     if (!$user_id) unauthorized();
 
     $user = resolveUser($pdo, $user_id, $input['telegram_id'] ?? 0);
@@ -809,7 +947,7 @@ if ($method === 'updateSettings') {
 // ========== MOVE TASKS ==========
 
 if ($method === 'moveTasks') {
-    $user_id = checkSession($pdo);
+    $user_id = checkSession($pdo, $input);
     if (!$user_id) unauthorized();
 
     $taskIds      = $input['taskIds']      ?? [];
@@ -846,7 +984,7 @@ if ($method === 'moveTasks') {
 // ========== TOGGLE COMPLETED OPEN ==========
 
 if ($method === 'toggleCompletedOpen') {
-    $user_id = checkSession($pdo);
+    $user_id = checkSession($pdo, $input);
     if (!$user_id) unauthorized();
 
     $listId = $input['listId'] ?? 0;
@@ -871,7 +1009,7 @@ if ($method === 'toggleCompletedOpen') {
 // ========== RENAME LIST ==========
 
 if ($method === 'renameList') {
-    $user_id = checkSession($pdo);
+    $user_id = checkSession($pdo, $input);
     if (!$user_id) unauthorized();
 
     $listId = $input['listId'] ?? 0;
@@ -931,7 +1069,11 @@ if ($method === 'loginWithCode') {
 // ========== PUSH SUBSCRIPTIONS ==========
 
 if ($method === 'savePushSubscription') {
-    $sub = json_decode($_POST['subscription'] ?? '', true);
+    $user_id = checkSession($pdo, $input);
+    if (!$user_id) unauthorized();
+
+    $rawSub = $input['subscription'] ?? ($_POST['subscription'] ?? '');
+    $sub    = is_string($rawSub) ? json_decode($rawSub, true) : (is_array($rawSub) ? $rawSub : null);
     if (!$sub || !isset($sub['endpoint'])) {
         echo json_encode(['error' => 'Invalid subscription']);
         exit();
@@ -948,8 +1090,11 @@ if ($method === 'savePushSubscription') {
 }
 
 if ($method === 'deletePushSubscription') {
-    $endpoint = $_POST['endpoint'] ?? '';
-    $stmt     = $pdo->prepare("DELETE FROM push_subscriptions WHERE user_id = ? AND endpoint = ?");
+    $user_id = checkSession($pdo, $input);
+    if (!$user_id) unauthorized();
+
+    $endpoint = $input['endpoint'] ?? ($_POST['endpoint'] ?? '');
+    $stmt     = $pdo->prepare('DELETE FROM push_subscriptions WHERE user_id = ? AND endpoint = ?');
     $stmt->execute([$user_id, $endpoint]);
     echo json_encode(['ok' => true]);
     exit();
