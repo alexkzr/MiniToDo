@@ -928,6 +928,33 @@ if ($method === 'loginWithCode') {
     exit();
 }
 
+// ========== PUSH SUBSCRIPTIONS ==========
+
+if ($method === 'savePushSubscription') {
+    $sub = json_decode($_POST['subscription'] ?? '', true);
+    if (!$sub || !isset($sub['endpoint'])) {
+        echo json_encode(['error' => 'Invalid subscription']);
+        exit();
+    }
+    $keys  = $sub['keys'] ?? [];
+    $stmt  = $pdo->prepare("
+        INSERT INTO push_subscriptions (user_id, endpoint, p256dh, auth)
+        VALUES (?, ?, ?, ?)
+        ON DUPLICATE KEY UPDATE p256dh = VALUES(p256dh), auth = VALUES(auth)
+    ");
+    $stmt->execute([$user_id, $sub['endpoint'], $keys['p256dh'] ?? '', $keys['auth'] ?? '']);
+    echo json_encode(['ok' => true]);
+    exit();
+}
+
+if ($method === 'deletePushSubscription') {
+    $endpoint = $_POST['endpoint'] ?? '';
+    $stmt     = $pdo->prepare("DELETE FROM push_subscriptions WHERE user_id = ? AND endpoint = ?");
+    $stmt->execute([$user_id, $endpoint]);
+    echo json_encode(['ok' => true]);
+    exit();
+}
+
 // ========== METHOD NOT FOUND ==========
 
 http_response_code(404);

@@ -31,6 +31,8 @@ define('YANDEX_CLIENT_SECRET',$_ENV['YANDEX_CLIENT_SECRET']);
 
 define('PROXYAPI_TOKEN',      $_ENV['PROXYAPI_TOKEN']);
 
+define('VAPID_PUBLIC_KEY', $_ENV['VAPID_PUBLIC_KEY'] ?? '');
+define('VAPID_PRIVATE_KEY', $_ENV['VAPID_PRIVATE_KEY'] ?? '');
 // ========== DATABASE ==========
 try {
     $pdo = new PDO(
