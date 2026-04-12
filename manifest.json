@@ -2,11 +2,13 @@
   "name": "Mini Todo",
   "short_name": "Mini Todo",
   "description": "Простой и удобный планировщик задач",
+  "id": "/",
   "start_url": "/",
   "display": "standalone",
   "background_color": "#f8f9fa",
   "theme_color": "#667eea",
   "orientation": "portrait",
+  "categories": ["productivity", "utilities"],
   "icons": [
     {
       "src": "/icons/icon-192.png",
