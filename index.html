@@ -1,0 +1,322 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Mini Todo</title>
+    
+    <!-- PWA Meta -->
+    <link rel="manifest" href="/manifest.json">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="default">
+    <meta name="apple-mobile-web-app-title" content="Mini Todo">
+    <link rel="apple-touch-icon" href="/icons/icon-192.png">
+    <meta name="theme-color" content="#667eea">
+    
+    <link rel="stylesheet" href="style.css?v=1.4.2" />
+        <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Crimson+Pro:wght@300;400;600&family=DM+Sans:ital,opsz,wght@0,9..40,300;0,9..40,400;0,9..40,500;0,9..40,600;1,9..40,300&family=DM+Serif+Display&family=Fraunces:ital,wght@0,300;0,400;1,300&family=Inter:wght@300;400;500&family=Syne:wght@400;600;700&display=swap" rel="stylesheet">
+    <script src="https://telegram.org/js/telegram-web-app.js"></script>
+    <script async src="https://telegram.org/js/telegram-widget.js?22"></script>
+</head>
+<body>
+    <canvas id="bg-canvas"></canvas>
+    <div id="bg-mist"></div>
+    <!-- Прелоадер -->
+    <div id="loading" style="display: flex; justify-content: center; align-items: center; height: 100vh; flex-direction: column;">
+        <div style="width: 48px; height: 48px; border: 4px solid #f3f3f3; border-top: 4px solid #667eea; border-radius: 50%; animation: spin 1s linear infinite;"></div>
+        <p style="margin-top: 20px; color: #666;">Загрузка Mini Todo...</p>
+        <p style="margin-top: 10px; color: #999; font-size: 14px;" id="debug-info"></p>
+        <p style="margin-top: 5px; color: #999; font-size: 12px;" id="pwa-install"></p>
+    </div>
+    
+    <!-- Экран входа -->
+    <div id="loginScreen" style="display: none; text-align: center; padding: 40px 20px;">
+        <h2 style="margin-bottom: 30px;">⚡ Mini Todo</h2>
+        <p style="margin-bottom: 30px; color: #666;">Войди, чтобы синхронизировать задачи</p>
+        
+        <!-- Кнопка установки PWA -->
+        <div id="installPWA" style="display: none; margin-bottom: 20px;">
+            <button onclick="installPWA()" style="background: #667eea; color: white; border: none; padding: 12px 24px; border-radius: 30px; font-weight: bold;">
+                📱 Установить приложение
+            </button>
+        </div>
+        
+        <!-- Кнопка Google -->
+        <a href="/auth.php?provider=google" 
+           style="display: block; width: 200px; margin: 10px auto; padding: 12px; background: #DB4437; color: white; border-radius: 30px; text-decoration: none;">
+           Войти через Google
+        </a>
+        
+        <!-- Кнопка Яндекс -->
+        <a href="/auth.php?provider=yandex" 
+           style="display: block; width: 200px; margin: 10px auto; padding: 12px; background: #FC3F1D; color: white; border-radius: 30px; text-decoration: none;">
+           Войти через Яндекс
+        </a>
+        
+        <!-- Telegram Login Widget -->
+        <div style="margin-top: 30px; border-top: 1px solid #eee; padding-top: 20px;">
+            <p style="color: #999; margin-bottom: 15px;">Быстрый вход через Telegram:</p>
+            
+            <!-- Telegram Login Widget - правильный синтаксис -->
+            <script async src="https://telegram.org/js/telegram-widget.js?22" 
+                    data-telegram-login="mitoappbot" 
+                    data-size="large" 
+                    data-auth-url="https://askraft.ru/auth.php?provider=telegram" 
+                    data-request-access="write">
+            </script>
+            
+            <p style="font-size: 12px; color: #888; margin-top: 15px;">
+                Нажмите кнопку выше для быстрого входа через Telegram
+            </p>
+        </div>
+    </div>
+
+    <!-- Основное приложение -->
+    <div id="app" class="app" style="display: none;">
+        <!-- HEADER -->
+        <!-- HEADER -->
+        <!-- HEADER - КОМПАКТНАЯ ВЕРСИЯ -->
+<header class="header">
+    <div class="header-left">
+        <div class="logo">✓ Mini Todo</div>
+        <!-- БЛОК ПОЛЬЗОВАТЕЛЯ - всегда видимый, компактный -->
+        <div id="userInfo" class="user-info">
+            <span id="userAvatar">👤</span>
+            <span id="userName"></span>
+            <span id="userProvider" class="user-provider"></span>
+        </div>
+    </div>
+    <div class="header-right">
+        <button id="selectBtn" class="icon-btn" title="Выбрать">🖱️</button>
+        <button id="searchBtn" class="icon-btn" title="Поиск">🔍</button>
+        <button id="settingsBtn" class="icon-btn" title="Настройки">⚙</button>
+        <button id="logoutBtn" class="icon-btn logout" title="Выйти">🚪</button>
+    </div>
+</header>
+    
+    
+<!-- Плавающая кнопка микрофона -->
+<button id="voiceBtn" class="voice-btn">🎤</button>
+
+    <!-- Индикатор записи -->
+    <div id="voiceIndicator" class="voice-indicator hidden">
+        <div class="voice-pulse"></div>
+        <span>🎤 Говорите...</span>
+        <button onclick="stopVoiceInput()" class="voice-stop">✕</button>
+    </div>
+
+        <!-- TABS -->
+        <div class="tabs-wrapper">
+            <div id="tabs" class="tabs"></div>
+            <div class="tab-actions">
+                <button id="renameList" class="icon-btn">✏️</button>
+                <button id="deleteList" class="icon-btn danger">🗑</button>
+            </div>
+        </div>
+        <div id="tagFilterBar" class="tag-filter hidden"></div>
+        <div id="filterBar" class="filter-bar hidden"></div>
+
+        <!-- INPUT -->
+        <div class="input-wrapper">
+            <input id="taskInput" type="text" placeholder="Добавить задачу..." />
+            <button id="addTaskBtn" class="add-btn">+</button>
+        </div>
+
+        <!-- TASKS -->
+        <div id="taskList" class="task-list"></div>
+        
+        <!-- Массовые действия -->
+        <div id="bulkActions" class="bulk-actions hidden">
+            <div class="bulk-bar">
+                <span id="selectedCount">0</span> задач выбрано
+                <div class="bulk-buttons">
+                    <select id="bulkMoveSelect" class="bulk-select">
+                        <option value="">📋 Переместить в...</option>
+                    </select>
+                    <button id="bulkDeleteBtn" class="icon-btn danger">🗑</button>
+                    <button id="bulkCancelBtn" class="icon-btn">✕</button>
+                </div>
+            </div>
+        </div>
+        
+        <!-- COMPLETED -->
+        <div id="completedSection" class="completed-section hidden">
+            <div class="completed-header">
+                <span id="completedToggle">▼ Выполненные (0)</span>
+                <button id="clearCompleted" class="icon-btn danger small">🗑</button>
+            </div>
+            <div id="completedList" class="completed-list"></div>
+        </div>
+    </div>
+
+    <!-- SETTINGS PANEL -->
+    <!-- SETTINGS PANEL -->
+<div id="settingsPanel" class="settings-panel hidden">
+    <div class="settings-header">
+        <h3>Настройки</h3>
+        <button id="closeSettingsTop" class="icon-btn close-btn" title="Закрыть">✕</button>
+    </div>
+    
+    <div class="settings-content">
+        <!-- Голосовой ввод -->
+        <div class="voice-settings">
+            <h4>🎤 Голосовой ввод</h4>
+            
+            <label for="voiceMethod">Метод распознавания:</label>
+            <select id="voiceMethod">
+                <option value="web">🚀 Быстрый (на устройстве)</option>
+                <option value="whisper">✨ Точный (Whisper AI)</option>
+            </select>
+            
+            <div class="voice-hint">
+                <p>✅ Быстрый — работает без интернета</p>
+                <p>✨ Точный — лучше качество, нужен интернет</p>
+            </div>
+        </div>
+    
+        <!-- Цветовая тема -->
+        <div class="theme-selector">
+            <label for="themeSelect">🎨 Цветовая тема:</label>
+            <select id="themeSelect">
+                <optgroup label="☀ Светлые">
+                    <option value="linen">🪵 Linen</option>
+                    <option value="matcha">🍵 Matcha</option>
+                    <option value="parchment">📜 Parchment</option>
+                    <option value="arctic">🧊 Arctic</option>
+                    <option value="mist">🌫 Mist</option>
+                    <option value="sakura">🌸 Sakura</option>
+                </optgroup>
+                <optgroup label="🌑 Тёмные">
+                    <option value="slate">🌊 Slate</option>
+                    <option value="aurora">🌌 Aurora</option>
+                    <option value="ink">🖊 Ink</option>
+                    <option value="dark">⬛ Dark</option>
+                </optgroup>
+            </select>
+        </div>
+        
+        <!-- Связанные аккаунты -->
+        <div class="linked-accounts">
+            <h4>🔗 Связанные аккаунты</h4>
+            
+            <!-- Telegram -->
+            <div id="telegramAccount" class="account-item" style="display: none;">
+                <div class="account-info">
+                    <span class="account-avatar">🤖</span>
+                    <div class="account-details">
+                        <span id="telegramName" class="account-name"></span>
+                        <span class="account-email">Telegram</span>
+                    </div>
+                </div>
+                <button onclick="unlinkAccount('telegram')" class="unlink-btn">Отвязать</button>
+            </div>
+            
+            <!-- Google -->
+            <div id="googleAccount" class="account-item" style="display: none;">
+                <div class="account-info">
+                    <span class="account-avatar">🔴</span>
+                    <div class="account-details">
+                        <span class="account-name">Google</span>
+                        <span id="googleEmail" class="account-email"></span>
+                    </div>
+                </div>
+                <button onclick="unlinkAccount('google')" class="unlink-btn">Отвязать</button>
+            </div>
+            
+            <!-- Яндекс -->
+            <div id="yandexAccount" class="account-item" style="display: none;">
+                <div class="account-info">
+                    <span class="account-avatar">🟡</span>
+                    <div class="account-details">
+                        <span class="account-name">Яндекс</span>
+                        <span id="yandexEmail" class="account-email"></span>
+                    </div>
+                </div>
+                <button onclick="unlinkAccount('yandex')" class="unlink-btn">Отвязать</button>
+            </div>
+            
+            <!-- Кнопка объединения -->
+            <button id="mergeAccountsBtn" class="merge-btn">🔄 Объединить аккаунты</button>
+            
+            <p class="settings-note">
+                Объединение позволит использовать все способы входа с одним списком задач
+            </p>
+        </div>
+        
+        <!-- Кнопка закрытия внизу (дубль для удобства) -->
+        <button id="closeSettings" class="modal-btn cancel close-bottom">Закрыть</button>
+    </div>
+</div>
+
+    <!-- MODAL -->
+    <div id="modal" class="modal hidden">
+        <div class="modal-content">
+            <div id="modal-title" class="modal-title"></div>
+            <input id="modal-input" class="modal-input" type="text" />
+               <div id="modal-extra" class="modal-extra" style="margin: 10px 0;"></div> <!-- НОВОЕ -->
+            <div class="modal-actions">
+                <button id="modal-cancel" class="modal-btn cancel">Отмена</button>
+                <button id="modal-confirm" class="modal-btn confirm">OK</button>
+            </div>
+        </div>
+    </div>
+
+    
+    <script>
+        // PWA установка
+        let deferredPrompt;
+        
+        window.addEventListener('beforeinstallprompt', (e) => {
+            e.preventDefault();
+            deferredPrompt = e;
+            document.getElementById('installPWA').style.display = 'block';
+        });
+        
+        function installPWA() {
+            if (deferredPrompt) {
+                deferredPrompt.prompt();
+                deferredPrompt.userChoice.then((choiceResult) => {
+                    if (choiceResult.outcome === 'accepted') {
+                        console.log('User accepted the install prompt');
+                    }
+                    deferredPrompt = null;
+                    document.getElementById('installPWA').style.display = 'none';
+                });
+            }
+        }
+        
+        window.onerror = function(msg, url, line) {
+            var debug = document.getElementById('debug-info');
+            if (debug) {
+                debug.innerHTML = 'Ошибка: ' + msg + '<br>Строка: ' + line;
+                debug.style.color = 'red';
+            }
+            console.error('Global error:', msg, 'at line', line);
+        };
+        
+        console.log('Script loading started');
+    </script>
+
+<script src="https://cdn.jsdelivr.net/npm/tsparticles@2.12.0/tsparticles.bundle.min.js"></script>
+<script src="js/bg.js?v=1.4.2"></script>
+<script src="js/state.js?v=1.4.2"></script>
+<script src="js/api.js?v=1.4.2"></script>
+<script src="js/auth.js?v=1.4.2"></script>
+<script src="js/theme.js?v=1.4.2"></script>
+<script src="js/filters.js?v=1.4.2"></script>
+<script src="js/modal.js?v=1.4.2"></script>
+<script src="js/accounts.js?v=1.4.2"></script>
+<script src="js/syncQueue.js?v=1.4.2"></script>
+<script src="js/data.js?v=1.4.2"></script>
+<script src="js/lists.js?v=1.4.2"></script>
+<script src="js/tasks.js?v=1.4.2"></script>
+<script src="js/render.js?v=1.4.2"></script>
+<script src="js/taskElement.js?v=1.4.2"></script>
+<script src="js/bulk.js?v=1.4.2"></script>
+<script src="js/voice.js?v=1.4.2"></script>
+<script src="js/main.js?v=1.4.2"></script>
+
+</body>
+</html>

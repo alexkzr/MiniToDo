@@ -1,0 +1,627 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Вопросы на понимание — Финансовые стандарты</title>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,600;0,700;1,400&family=DM+Mono:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #f5f0e8;
+    --surface: #fdfaf4;
+    --surface2: #eee9dc;
+    --border: #d4cbb8;
+    --border2: #c4b99f;
+    --text: #1a1612;
+    --muted: #7a6f5e;
+    --accent-soc: #8b3a2a;
+    --accent-6200: #1a4a6b;
+    --accent-6205: #2d5a3d;
+    --gold: #b8860b;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Cormorant Garamond', Georgia, serif;
+    font-size: 18px;
+    line-height: 1.75;
+    min-height: 100vh;
+  }
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image: repeating-linear-gradient(0deg, transparent, transparent 27px, #c4b99f18 28px);
+    pointer-events: none;
+    z-index: 0;
+  }
+  .wrap {
+    position: relative;
+    z-index: 1;
+    max-width: 820px;
+    margin: 0 auto;
+    padding: 56px 28px 100px;
+  }
+  header {
+    margin-bottom: 64px;
+    padding-bottom: 40px;
+    border-bottom: 2px solid var(--border2);
+  }
+  .stamp {
+    display: inline-block;
+    font-family: 'DM Mono', monospace;
+    font-size: 10px;
+    letter-spacing: 3px;
+    text-transform: uppercase;
+    color: var(--muted);
+    border: 1px solid var(--border2);
+    padding: 4px 12px;
+    margin-bottom: 20px;
+  }
+  h1 {
+    font-size: clamp(2rem, 4vw, 3.2rem);
+    font-weight: 700;
+    line-height: 1.15;
+    margin-bottom: 14px;
+  }
+  .subtitle {
+    font-size: 1rem;
+    color: var(--muted);
+    font-style: italic;
+    font-family: 'DM Mono', monospace;
+    font-weight: 300;
+  }
+  .section { margin-bottom: 72px; }
+  .section-header {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    margin-bottom: 32px;
+    padding-bottom: 14px;
+    border-bottom: 1px solid var(--border);
+    flex-wrap: wrap;
+  }
+  .section-badge {
+    font-family: 'DM Mono', monospace;
+    font-size: 10px;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    padding: 5px 14px;
+    font-weight: 500;
+    flex-shrink: 0;
+  }
+  .badge-soc   { background: var(--accent-soc);  color: #fff; }
+  .badge-6200  { background: var(--accent-6200); color: #fff; }
+  .badge-6205  { background: var(--accent-6205); color: #fff; }
+  .section-title { font-size: 1rem; font-weight: 600; color: var(--muted); font-style: italic; }
+
+  .q-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    margin-bottom: 20px;
+    position: relative;
+    overflow: hidden;
+  }
+  .q-card::before {
+    content: '';
+    position: absolute;
+    left: 0; top: 0; bottom: 0;
+    width: 3px;
+  }
+  .section-soc  .q-card::before { background: var(--accent-soc); }
+  .section-6200 .q-card::before { background: var(--accent-6200); }
+  .section-6205 .q-card::before { background: var(--accent-6205); }
+
+  .q-header {
+    padding: 20px 24px 18px 28px;
+    display: flex;
+    align-items: flex-start;
+    gap: 16px;
+  }
+  .q-num {
+    font-family: 'DM Mono', monospace;
+    font-size: 11px;
+    font-weight: 500;
+    color: var(--muted);
+    flex-shrink: 0;
+    padding-top: 4px;
+    letter-spacing: 1px;
+  }
+  .q-text { font-size: 1.05rem; font-weight: 600; line-height: 1.5; flex: 1; }
+  .q-actions {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 6px;
+    flex-shrink: 0;
+    padding-top: 2px;
+  }
+  .abbr-pill {
+    font-family: 'DM Mono', monospace;
+    font-size: 9px;
+    letter-spacing: 1px;
+    background: transparent;
+    border: 1px solid var(--border);
+    padding: 3px 8px;
+    color: var(--muted);
+    cursor: pointer;
+    transition: all 0.15s;
+    white-space: nowrap;
+  }
+  .abbr-pill:hover { background: var(--border); color: var(--text); }
+  .toggle-btn {
+    font-family: 'DM Mono', monospace;
+    font-size: 9px;
+    letter-spacing: 1.5px;
+    text-transform: uppercase;
+    background: none;
+    border: 1px solid var(--border2);
+    padding: 5px 12px;
+    cursor: pointer;
+    color: var(--muted);
+    transition: all 0.15s;
+    white-space: nowrap;
+  }
+  .toggle-btn:hover { border-color: var(--text); color: var(--text); }
+
+  .spoiler {
+    display: none;
+    border-top: 1px dashed var(--border);
+    padding: 20px 28px;
+  }
+  .spoiler.open { display: block; animation: slideDown 0.2s ease; }
+  .answer-label {
+    font-family: 'DM Mono', monospace;
+    font-size: 9px;
+    letter-spacing: 2.5px;
+    text-transform: uppercase;
+    color: var(--gold);
+    margin-bottom: 10px;
+  }
+  .answer-text {
+    font-size: 1rem;
+    line-height: 1.8;
+    color: var(--text);
+    margin-bottom: 18px;
+  }
+  .steps {
+    margin: 14px 0;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+  .step {
+    background: var(--surface2);
+    border-left: 2px solid var(--border2);
+    padding: 12px 16px;
+  }
+  .step-label {
+    font-family: 'DM Mono', monospace;
+    font-size: 9px;
+    letter-spacing: 1.5px;
+    text-transform: uppercase;
+    color: var(--gold);
+    margin-bottom: 6px;
+  }
+  .step-text { font-size: 0.95rem; line-height: 1.7; color: var(--text); }
+  .ref-block {
+    background: var(--surface2);
+    border-left: 2px solid var(--border2);
+    padding: 14px 18px;
+    margin-top: 10px;
+  }
+  .ref-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 8px;
+    flex-wrap: wrap;
+  }
+  .ref-doc  { font-family: 'DM Mono', monospace; font-size: 10px; letter-spacing: 1.5px; text-transform: uppercase; color: var(--muted); }
+  .ref-section { font-family: 'DM Mono', monospace; font-size: 10px; color: var(--gold); letter-spacing: 1px; }
+  .quote { font-style: italic; font-size: 0.92rem; color: var(--muted); line-height: 1.7; }
+  .quote::before { content: '\00AB'; }
+  .quote::after  { content: '\00BB'; }
+
+  .abbr-popup {
+    display: none;
+    border-top: 1px dashed var(--border);
+    padding: 16px 28px;
+    background: var(--surface2);
+  }
+  .abbr-popup.open { display: block; animation: slideDown 0.2s ease; }
+  .abbr-title {
+    font-family: 'DM Mono', monospace;
+    font-size: 9px;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin-bottom: 10px;
+  }
+  .abbr-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 10px; }
+  .abbr-item { display: flex; gap: 10px; align-items: baseline; font-size: 0.88rem; }
+  .abbr-key  { font-family: 'DM Mono', monospace; font-size: 0.78rem; font-weight: 500; color: var(--gold); flex-shrink: 0; min-width: 60px; }
+  .abbr-val  { color: var(--muted); font-style: italic; line-height: 1.4; }
+
+  footer {
+    margin-top: 60px;
+    padding-top: 24px;
+    border-top: 1px solid var(--border);
+    font-family: 'DM Mono', monospace;
+    font-size: 10px;
+    letter-spacing: 1px;
+    color: var(--muted);
+    text-align: center;
+  }
+  @keyframes slideDown {
+    from { opacity: 0; transform: translateY(-8px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header>
+    <div class="stamp">Учебные материалы · Финансовые стандарты</div>
+    <h1>Вопросы на понимание</h1>
+    <p class="subtitle">9 каверзных вопросов по трём документам — нажмите «ответ» чтобы раскрыть</p>
+  </header>
+
+  <!-- ===== OUR STANDARDS OF CONDUCT ===== -->
+  <div class="section section-soc">
+    <div class="section-header">
+      <span class="section-badge badge-soc">Our Standards of Conduct</span>
+      <span class="section-title">Стандарты поведения сотрудников</span>
+    </div>
+
+    <div class="q-card">
+      <div class="q-header">
+        <span class="q-num">01</span>
+        <span class="q-text">Сотрудник случайно нарушил стандарты, сам не зная об этом. Освобождает ли его незнание от ответственности?</span>
+        <div class="q-actions">
+          <span class="abbr-pill" onclick="toggleAbbrBlock(this)">аббр. ▾</span>
+          <button class="toggle-btn" onclick="toggleAnswer(this)">ответ ▾</button>
+        </div>
+      </div>
+      <div class="abbr-popup">
+        <div class="abbr-title">Аббревиатуры</div>
+        <div class="abbr-grid">
+          <div class="abbr-item"><span class="abbr-key">—</span><span class="abbr-val">Аббревиатур в этом вопросе нет</span></div>
+        </div>
+      </div>
+      <div class="spoiler">
+        <div class="answer-label">Ответ</div>
+        <div class="answer-text">Нет. Документ прямо и без оговорок устанавливает: незнание стандартов не освобождает от их соблюдения. Каждый Church Worker обязан самостоятельно изучить стандарты — их незнание является его личной ответственностью, а не смягчающим обстоятельством.</div>
+        <div class="ref-block">
+          <div class="ref-top">
+            <span class="ref-doc">Our Standards of Conduct</span>
+            <span class="ref-section">Раздел 1.2 · Введение</span>
+          </div>
+          <div class="quote">Ignorance of Our Standards does not excuse you from compliance.</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="q-card">
+      <div class="q-header">
+        <span class="q-num">02</span>
+        <span class="q-text">Сотрудник живёт в стране, где взятка чиновнику — негласная норма, и без неё невозможно получить разрешение для церковного проекта. Он рассуждает: «я делаю это ради церкви, не для себя». Это оправдание?</span>
+        <div class="q-actions">
+          <span class="abbr-pill" onclick="toggleAbbrBlock(this)">аббр. ▾</span>
+          <button class="toggle-btn" onclick="toggleAnswer(this)">ответ ▾</button>
+        </div>
+      </div>
+      <div class="abbr-popup">
+        <div class="abbr-title">Аббревиатуры</div>
+        <div class="abbr-grid">
+          <div class="abbr-item"><span class="abbr-key">Church Worker</span><span class="abbr-val">Сотрудники церкви — General Authorities, General Officers, штатные сотрудники, service missionaries и волонтёры на рабочих местах.</span></div>
+        </div>
+      </div>
+      <div class="spoiler">
+        <div class="answer-label">Ответ</div>
+        <div class="answer-text">Нет, и сразу по двум причинам. Во-первых, стандарты прямо говорят: good intentions do not justify improper conduct — благие намерения не оправдывают нарушение. Во-вторых, антикоррупционные законы США применяются глобально ко всем операциям церкви, независимо от местных практик. Нарушение может повлечь уголовное преследование лично сотрудника.</div>
+        <div class="ref-block">
+          <div class="ref-top">
+            <span class="ref-doc">Our Standards of Conduct</span>
+            <span class="ref-section">Раздел 1.3 · Отчётность о нарушениях</span>
+          </div>
+          <div class="quote">Good intentions do not justify improper conduct.</div>
+        </div>
+        <div class="ref-block">
+          <div class="ref-top">
+            <span class="ref-doc">Our Standards of Conduct</span>
+            <span class="ref-section">Раздел 1.9 · Взяточничество и коррупция</span>
+          </div>
+          <div class="quote">A violation of these anti-corruption laws is a serious criminal offense that can result in criminal prosecution, substantial fines, imprisonment, damage to the good standing of the Church, and termination from employment.</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="q-card">
+      <div class="q-header">
+        <span class="q-num">03</span>
+        <span class="q-text">Руководитель узнал, что его лучший сотрудник — высокоэффективный, честный, преданный — перестал соответствовать требованию temple recommend по личным причинам, не связанным с работой. Может ли руководитель просто закрыть на это глаза?</span>
+        <div class="q-actions">
+          <span class="abbr-pill" onclick="toggleAbbrBlock(this)">аббр. ▾</span>
+          <button class="toggle-btn" onclick="toggleAnswer(this)">ответ ▾</button>
+        </div>
+      </div>
+      <div class="abbr-popup">
+        <div class="abbr-title">Аббревиатуры</div>
+        <div class="abbr-grid">
+          <div class="abbr-item"><span class="abbr-key">Temple recommend</span><span class="abbr-val">Рекомендация в храм — документ, подтверждающий достоинство члена церкви. Выдаётся епископом. Обязателен для всех Church Workers.</span></div>
+          <div class="abbr-item"><span class="abbr-key">Corrective action</span><span class="abbr-val">Дисциплинарные меры — вплоть до увольнения или освобождения от волонтёрской службы.</span></div>
+        </div>
+      </div>
+      <div class="spoiler">
+        <div class="answer-label">Ответ</div>
+        <div class="answer-text">Нет. Документ не оставляет исключений: потеря temple recommend по любой причине может повлечь corrective action вплоть до увольнения. Руководитель, который знает об этом и молчит, сам нарушает стандарты — он обязан был действовать. Профессиональные заслуги сотрудника не являются смягчающим обстоятельством.</div>
+        <div class="ref-block">
+          <div class="ref-top">
+            <span class="ref-doc">Our Standards of Conduct</span>
+            <span class="ref-section">Раздел 1.4 · Temple Worthiness</span>
+          </div>
+          <div class="quote">A Church Worker who ceases to be worthy of a temple recommend, for whatever reason, may be subject to corrective action, including termination from employment or release from volunteer service.</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===== FS 6200 ===== -->
+  <div class="section section-6200">
+    <div class="section-header">
+      <span class="section-badge badge-6200">FS 6200</span>
+      <span class="section-title">Внутренний контроль — операции и финансовые процессы</span>
+    </div>
+
+    <div class="q-card">
+      <div class="q-header">
+        <span class="q-num">04</span>
+        <span class="q-text">Руководитель выстроил отличную систему контролей. Все процедуры задокументированы, ICE пройдена успешно. Спустя год среда изменилась — новые технологии, новые риски. Он решает не пересматривать систему до следующего планового цикла. Что не так?</span>
+        <div class="q-actions">
+          <span class="abbr-pill" onclick="toggleAbbrBlock(this)">аббр. ▾</span>
+          <button class="toggle-btn" onclick="toggleAnswer(this)">ответ ▾</button>
+        </div>
+      </div>
+      <div class="abbr-popup">
+        <div class="abbr-title">Аббревиатуры</div>
+        <div class="abbr-grid">
+          <div class="abbr-item"><span class="abbr-key">ICE</span><span class="abbr-val">Internal Control Evaluation — оценка внутреннего контроля. Плановая проверка работоспособности контролей. Минимум раз в 3 года.</span></div>
+          <div class="abbr-item"><span class="abbr-key">ACC/DCC</span><span class="abbr-val">Area/Department Controls Committee — комитет по контролю на уровне региона или отдела. Надзирает за ICE и follow-up.</span></div>
+        </div>
+      </div>
+      <div class="spoiler">
+        <div class="answer-label">Ответ</div>
+        <div class="answer-text">Стандарт требует от руководства непрерывно (continually) оценивать риски, возникающие из изменений среды — новые технологии, регуляторные изменения, эволюция бизнес-модели. Плановый цикл ICE — это минимум, а не расписание. Если среда изменилась, ждать следующей плановой проверки — прямое нарушение стандарта.</div>
+        <div class="ref-block">
+          <div class="ref-top">
+            <span class="ref-doc">Financial Standard 6200</span>
+            <span class="ref-section">§ 3.10 · Мониторинг изменений среды</span>
+          </div>
+          <div class="quote">Management continually assesses risks posed by changes in the operating environment (e.g., the emergence of new technology, heightened regulatory requirements, and business model evolution) and addresses the implications for internal control processes.</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="q-card">
+      <div class="q-header">
+        <span class="q-num">05</span>
+        <span class="q-text">Стоимость внедрения нового контроля — $200,000. Риск, который он предотвращает, оценивается в $50,000. Финансовый директор говорит: «Раз стандарт требует — внедряем». Прав ли он?</span>
+        <div class="q-actions">
+          <span class="abbr-pill" onclick="toggleAbbrBlock(this)">аббр. ▾</span>
+          <button class="toggle-btn" onclick="toggleAnswer(this)">ответ ▾</button>
+        </div>
+      </div>
+      <div class="abbr-popup">
+        <div class="abbr-title">Аббревиатуры</div>
+        <div class="abbr-grid">
+          <div class="abbr-item"><span class="abbr-key">Cost-benefit</span><span class="abbr-val">Принцип соразмерности затрат и пользы. Прямо закреплён в FS 6200 как часть стандарта.</span></div>
+        </div>
+      </div>
+      <div class="spoiler">
+        <div class="answer-label">Ответ</div>
+        <div class="answer-text">Нет. Сам стандарт 6200 содержит принцип cost-benefit: стоимость контроля не должна превышать ожидаемую пользу. Это часть стандарта, а не отступление от него. Слепое «стандарт требует — значит делаем» нарушает дух документа. Внедрение контролей требует суждения (judgment), а не автоматического исполнения.</div>
+        <div class="ref-block">
+          <div class="ref-top">
+            <span class="ref-doc">Financial Standard 6200</span>
+            <span class="ref-section">§ 3.2 · Принцип соразмерности</span>
+          </div>
+          <div class="quote">The cost of a control should not exceed the benefit expected. The implementation of internal control principles requires great judgment supported by a culture of uncompromising integrity.</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="q-card">
+      <div class="q-header">
+        <span class="q-num">06</span>
+        <span class="q-text">Отдел провёл ICE и выявил слабые места. Комитет DCC принял отчёт к сведению, но активных действий не последовало. Кто несёт ответственность за то, что нарушения не устранены?</span>
+        <div class="q-actions">
+          <span class="abbr-pill" onclick="toggleAbbrBlock(this)">аббр. ▾</span>
+          <button class="toggle-btn" onclick="toggleAnswer(this)">ответ ▾</button>
+        </div>
+      </div>
+      <div class="abbr-popup">
+        <div class="abbr-title">Аббревиатуры</div>
+        <div class="abbr-grid">
+          <div class="abbr-item"><span class="abbr-key">ICE</span><span class="abbr-val">Internal Control Evaluation — оценка внутреннего контроля.</span></div>
+          <div class="abbr-item"><span class="abbr-key">DCC</span><span class="abbr-val">Department Controls Committee — комитет по контролю на уровне отдела. Входит в состав ACC/DCC.</span></div>
+          <div class="abbr-item"><span class="abbr-key">ACC</span><span class="abbr-val">Area Controls Committee — комитет по контролю на уровне региона.</span></div>
+          <div class="abbr-item"><span class="abbr-key">MCA</span><span class="abbr-val">Management's Control Auditor — аудитор контрольных процедур от руководства.</span></div>
+          <div class="abbr-item"><span class="abbr-key">ICS</span><span class="abbr-val">Information and Communication Services — IT-отдел. Привлекается для follow-up по системным нарушениям.</span></div>
+        </div>
+      </div>
+      <div class="spoiler">
+        <div class="answer-label">Ответ</div>
+        <div class="answer-text">Комитет ACC/DCC. «Принять к сведению» — недостаточно. Стандарт прямо возлагает на комитет ответственность за follow-up, то есть за то, чтобы выявленные нарушения были реально устранены. Провести ICE и не предпринять действий по результатам — само по себе нарушение стандарта.</div>
+        <div class="ref-block">
+          <div class="ref-top">
+            <span class="ref-doc">Financial Standard 6200</span>
+            <span class="ref-section">§ 3.12 · Ответственность за устранение нарушений</span>
+          </div>
+          <div class="quote">The controls committee is responsible for ensuring there is follow-up to correct reported matters. They work with ICS to ensure follow-up on system-related matters.</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===== FS 6205 ===== -->
+  <div class="section section-6205">
+    <div class="section-header">
+      <span class="section-badge badge-6205">FS 6205</span>
+      <span class="section-title">Внутренний контроль — финансовые информационные системы</span>
+    </div>
+
+    <!-- Q07 — UPDATED -->
+    <div class="q-card">
+      <div class="q-header">
+        <span class="q-num">07</span>
+        <span class="q-text">ICS настроила автоматическое логирование всех действий администраторов базы данных в финансовой системе. Система работает, логи формируются исправно. Контроль считается выполненным?</span>
+        <div class="q-actions">
+          <span class="abbr-pill" onclick="toggleAbbrBlock(this)">аббр. ▾</span>
+          <button class="toggle-btn" onclick="toggleAnswer(this)">ответ ▾</button>
+        </div>
+      </div>
+      <div class="abbr-popup">
+        <div class="abbr-title">Аббревиатуры</div>
+        <div class="abbr-grid">
+          <div class="abbr-item"><span class="abbr-key">ICS</span><span class="abbr-val">Information and Communication Services — IT-отдел церкви.</span></div>
+          <div class="abbr-item"><span class="abbr-key">ISOC</span><span class="abbr-val">Information Security Operations Center — центр операционной безопасности. Получает уведомления об инцидентах и отвечает за реагирование.</span></div>
+          <div class="abbr-item"><span class="abbr-key">CISO</span><span class="abbr-val">Chief Information Security Officer — директор по информационной безопасности. Отвечает за настройку процедур реагирования ISOC (§3.17.2).</span></div>
+          <div class="abbr-item"><span class="abbr-key">Detective control</span><span class="abbr-val">Обнаруживающий контроль — фиксирует факт нарушения после его совершения. В отличие от preventive control, который предотвращает нарушение заранее.</span></div>
+        </div>
+      </div>
+      <div class="spoiler">
+        <div class="answer-label">Ответ</div>
+        <div class="answer-text">Нет. Логирование — это detective control (обнаруживающий контроль), а не preventive (предотвращающий). «Логи формируются» не равно «кто-то их читает и реагирует». Это красивая иллюзия контроля — архив, который никто не откроет до момента, когда уже поздно.</div>
+        <div class="steps">
+          <div style="font-family:'DM Mono',monospace; font-size:9px; letter-spacing:2px; text-transform:uppercase; color:var(--muted); margin-bottom:4px;">Как надо было сделать — три обязательных слоя по §§ 3.17.1–3.17.3</div>
+          <div class="step">
+            <div class="step-label">Шаг 1 · Активный мониторинг — §3.17.1 · ICS</div>
+            <div class="step-text">Не просто записывать действия, а настроить shadow tables или database auditing так, чтобы система <em>автоматически обнаруживала</em> аномальные изменения в реальном времени — а не просто складывала их в лог.</div>
+          </div>
+          <div class="step">
+            <div class="step-label">Шаг 2 · Реагирование — §3.17.2 · CISO</div>
+            <div class="step-text">ISOC должен получать <em>автоматические уведомления</em> при срабатывании. И у ISOC должны быть задокументированные response procedures — что конкретно делать при каждом типе инцидента.</div>
+          </div>
+          <div class="step">
+            <div class="step-label">Шаг 3 · Управление изменениями — §3.17.3 · ICS</div>
+            <div class="step-text">Любое легитимное изменение проходит через формальный change management process с одобрением и документацией. Тогда несанкционированное изменение сразу выделяется на фоне разрешённых.</div>
+          </div>
+        </div>
+        <div class="ref-block">
+          <div class="ref-top">
+            <span class="ref-doc">Financial Standard 6205</span>
+            <span class="ref-section">§ 3.17.1 · Мониторинг</span>
+          </div>
+          <div class="quote">Preventative controls may not be possible over database administration activities. In a case like this, infrastructure monitoring, such as shadow tables or database auditing, must detect changes by the database administrator.</div>
+        </div>
+        <div class="ref-block">
+          <div class="ref-top">
+            <span class="ref-doc">Financial Standard 6205</span>
+            <span class="ref-section">§ 3.17.2 · Реагирование ISOC</span>
+          </div>
+          <div class="quote">If a database administrator makes an unauthorized change, the Information Security Operations Center (ISOC) must be alerted with response procedures defined.</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="q-card">
+      <div class="q-header">
+        <span class="q-num">08</span>
+        <span class="q-text">Финансовая система работает в облаке у стороннего провайдера. Кто отвечает за контроли — провайдер или церковь?</span>
+        <div class="q-actions">
+          <span class="abbr-pill" onclick="toggleAbbrBlock(this)">аббр. ▾</span>
+          <button class="toggle-btn" onclick="toggleAnswer(this)">ответ ▾</button>
+        </div>
+      </div>
+      <div class="abbr-popup">
+        <div class="abbr-title">Аббревиатуры</div>
+        <div class="abbr-grid">
+          <div class="abbr-item"><span class="abbr-key">ICS</span><span class="abbr-val">Information and Communication Services — IT-отдел. По Exhibit B: владеет технологиями и интерфейсами с облачными провайдерами.</span></div>
+          <div class="abbr-item"><span class="abbr-key">Cloud</span><span class="abbr-val">По глоссарию FS 6205: сторонние хостинг-решения (SaaS, PaaS, IaaS). Бизнес владеет требованиями и отношениями, IT — технологиями и интерфейсами.</span></div>
+          <div class="abbr-item"><span class="abbr-key">GRC</span><span class="abbr-val">Governance, Risk and Compliance — модуль в ServiceNow. Все финансовые системы, включая облачные, должны соответствовать этой программе.</span></div>
+        </div>
+      </div>
+      <div class="spoiler">
+        <div class="answer-label">Ответ</div>
+        <div class="answer-text">Церковь — полностью. Стандарт прямо устанавливает: финансовые системы должны соответствовать политикам и стандартам церкви, включая услуги третьих сторон. Глоссарий 6205 разграничивает чётко: бизнес владеет требованиями и отношениями с провайдером, ICS — технологиями и интерфейсами. Переложить ответственность на провайдера нельзя.</div>
+        <div class="ref-block">
+          <div class="ref-top">
+            <span class="ref-doc">Financial Standard 6205</span>
+            <span class="ref-section">§ 3.12 · Облачные сервисы третьих сторон</span>
+          </div>
+          <div class="quote">Financial systems follow Church policy and standards, including any services a third party provides, such as cloud computing.</div>
+        </div>
+        <div class="ref-block">
+          <div class="ref-top">
+            <span class="ref-doc">Financial Standard 6205</span>
+            <span class="ref-section">Exhibit B · Глоссарий — Cloud</span>
+          </div>
+          <div class="quote">Business owns the requirements and relationships, and IT owns the technologies and interfaces.</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="q-card">
+      <div class="q-header">
+        <span class="q-num">09</span>
+        <span class="q-text">ICS говорит: «Система технически соответствует всем требованиям безопасности». Management говорит: «Мы UAT не проводили, но доверяем ICS». Система запускается. Что пошло не так?</span>
+        <div class="q-actions">
+          <span class="abbr-pill" onclick="toggleAbbrBlock(this)">аббр. ▾</span>
+          <button class="toggle-btn" onclick="toggleAnswer(this)">ответ ▾</button>
+        </div>
+      </div>
+      <div class="abbr-popup">
+        <div class="abbr-title">Аббревиатуры</div>
+        <div class="abbr-grid">
+          <div class="abbr-item"><span class="abbr-key">ICS</span><span class="abbr-val">Information and Communication Services — IT-отдел. Отвечает за техническое соответствие, но не за бизнес-приёмку.</span></div>
+          <div class="abbr-item"><span class="abbr-key">UAT</span><span class="abbr-val">User Acceptance Testing — пользовательское приёмочное тестирование. Проводится бизнесом, не IT. Подтверждает, что система отвечает бизнес-требованиям, включая контроли.</span></div>
+          <div class="abbr-item"><span class="abbr-key">Management</span><span class="abbr-val">Руководство — несёт ответственность за проведение UAT. Это не делегируется ICS.</span></div>
+          <div class="abbr-item"><span class="abbr-key">SDLC</span><span class="abbr-val">System Development Life Cycle — процесс создания и внедрения системы, включающий UAT как обязательный этап.</span></div>
+        </div>
+      </div>
+      <div class="spoiler">
+        <div class="answer-label">Ответ</div>
+        <div class="answer-text">UAT — это не техническая проверка. Это проверка того, что система отвечает бизнес-требованиям, включая адекватность внутренних контролей с точки зрения бизнеса. Никакое тестирование ICS не может её заменить — это принципиально разные вещи с разными ответственными. «Доверие ICS» не является основанием для пропуска этого шага.</div>
+        <div class="ref-block">
+          <div class="ref-top">
+            <span class="ref-doc">Financial Standard 6205</span>
+            <span class="ref-section">§ 3.10 · User Acceptance Testing</span>
+          </div>
+          <div class="quote">Complete application user acceptance testing to ensure systems meet business requirements, including the adequacy of internal controls.</div>
+        </div>
+        <div class="ref-block">
+          <div class="ref-top">
+            <span class="ref-doc">Financial Standard 6205</span>
+            <span class="ref-section">Exhibit B · Глоссарий — User Acceptance</span>
+          </div>
+          <div class="quote">The process by which the business acknowledges that a system meets business requirements.</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <footer>Our Standards of Conduct (Aug 2024) · Financial Standard 6200 (Oct 2023) · Financial Standard 6205 (Oct 2023)</footer>
+</div>
+
+<script>
+  function toggleAnswer(btn) {
+    const card = btn.closest('.q-card');
+    const spoiler = card.querySelector('.spoiler');
+    const isOpen = spoiler.classList.contains('open');
+    spoiler.classList.toggle('open', !isOpen);
+    btn.textContent = isOpen ? 'ответ ▾' : 'скрыть ▴';
+  }
+  function toggleAbbrBlock(pill) {
+    const card = pill.closest('.q-card');
+    const popup = card.querySelector('.abbr-popup');
+    const isOpen = popup.classList.contains('open');
+    popup.classList.toggle('open', !isOpen);
+    pill.textContent = isOpen ? 'аббр. ▾' : 'аббр. ▴';
+  }
+</script>
+</body>
+</html>
