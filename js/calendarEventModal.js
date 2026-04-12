@@ -42,10 +42,12 @@ function openCalendarEventModal(opts) {
     const dStr = toDateStr(day);
     const startParts = isEdit
         ? splitDateTimeForForm(existing.start_at)
-        : { date: dStr, time: '09:00' };
+        : { date: dStr, time: opts.startTime || '09:00' };
     const endParts = isEdit
         ? splitDateTimeForForm(existing.end_at)
-        : { date: dStr, time: '10:00' };
+        : { date: dStr, time: opts.startTime
+                ? String(parseInt(opts.startTime.slice(0,2)) + 1).padStart(2,'0') + ':' + opts.startTime.slice(3,5)
+                : '10:00' };
 
     const overlay = el('div', 'cal-event-modal-overlay');
     overlay.id = 'calendarEventModal';

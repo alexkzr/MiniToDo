@@ -5501,3 +5501,114 @@ body.theme-mist .header {
     color: var(--danger-color, #c44);
     background: transparent;
 }
+/* ==================== TIMELINE GRID ==================== */
+.cal-timeline-grid {
+    display: grid;
+    /* первая колонка — метки времени, остальные — дни */
+    grid-template-columns: 52px repeat(var(--cal-cols, 5), 1fr);
+    grid-auto-rows: auto;
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-md);
+    overflow: hidden;
+    background: var(--bg-primary);
+    max-height: calc(100vh - 200px);
+    overflow-y: auto;
+}
+
+/* Угловая ячейка */
+.cal-time-corner {
+    background: var(--bg-secondary);
+    border-bottom: 1px solid var(--border-color);
+    border-right: 1px solid var(--border-color);
+    position: sticky;
+    top: 0;
+    z-index: 3;
+}
+
+/* Заголовки дней в таймлайне */
+.cal-day-hdr-tl {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 8px 10px;
+    background: var(--bg-secondary);
+    border-bottom: 1px solid var(--border-color);
+    border-right: 1px solid var(--border-color);
+    position: sticky;
+    top: 0;
+    z-index: 2;
+}
+
+.cal-day-hdr-tl.today {
+    background: var(--accent-primary);
+}
+
+.cal-day-hdr-tl.today .cal-dow,
+.cal-day-hdr-tl.today .cal-day-num {
+    color: var(--accent-text);
+}
+
+/* Метки времени */
+.cal-time-label {
+    font-size: 0.7rem;
+    color: var(--text-muted);
+    padding: 0 6px;
+    height: 44px;
+    display: flex;
+    align-items: flex-start;
+    padding-top: 4px;
+    border-right: 1px solid var(--border-color);
+    border-bottom: 1px solid var(--border-color);
+    background: var(--bg-secondary);
+    white-space: nowrap;
+    user-select: none;
+}
+
+.cal-time-label.sub {
+    border-bottom: 1px dashed var(--border-color);
+    font-size: 0;  /* прячем текст получасовых меток */
+}
+
+/* Ячейки слотов */
+.cal-slot-cell {
+    height: 44px;
+    border-right: 1px solid var(--border-color);
+    border-bottom: 1px solid var(--border-color);
+    padding: 2px 4px;
+    cursor: pointer;
+    transition: background 0.1s;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    overflow: hidden;
+    position: relative;
+}
+
+.cal-slot-cell.sub {
+    border-bottom: 1px dashed var(--border-color);
+}
+
+.cal-slot-cell:hover {
+    background: var(--bg-secondary);
+}
+
+.cal-slot-cell.today {
+    background: color-mix(in srgb, var(--accent-primary) 4%, transparent);
+}
+
+.cal-slot-cell.today:hover {
+    background: color-mix(in srgb, var(--accent-primary) 10%, transparent);
+}
+
+/* Таск-пилюли внутри слотов — компактнее */
+.cal-slot-cell .cal-task-pill,
+.cal-slot-cell .cal-event-pill {
+    font-size: 0.72rem;
+    padding: 2px 6px;
+    height: 20px;
+    overflow: hidden;
+}
+
+.cal-slot-cell .cal-task-text {
+    font-size: 0.72rem;
+}

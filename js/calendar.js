@@ -220,15 +220,101 @@ function getPeriodTitle() {
 
 // ── Week/Day grid ─────────────────────────────────────────────
 
+const CAL_START_HOUR = 7;
+const CAL_END_HOUR   = 22;
+const CAL_SLOT_MIN   = 30; // минут на слот
+const CAL_SLOT_H     = 44; // высота слота в px
+
 function renderWeekGrid(grid, days) {
-    grid.className = 'cal-grid cal-week-grid';
+    grid.className = 'cal-grid cal-timeline-grid';
+    grid.innerHTML = '';
 
     const dayNames = ['Пн','Вт','Ср','Чт','Пт','Сб','Вс'];
     const todayStr = toDateStr(new Date());
 
+    // ── Шапка: пустой угол + заголовки дней ──────────────────
+    const corner = document.createElement('div');
+    corner.className = 'cal-time-corner';
+    grid.appendChild(corner);
+
     days.forEach(day => {
-        const col = document.createElement('div');
-        col.className = 'cal-day-col' + (toDateStr(day) === todayStr ? ' today' : '');
+        const hdr = document.createElement('div');
+        const isToday = toDateStr(day) === todayStr;
+        hdr.className = 'cal-day-hdr-tl' + (isToday ? ' today' : '');
+
+        const dow = document.createElement('span');
+        dow.className = 'cal-dow';
+        dow.textContent = dayNames[(day.getDay() + 6) % 7];
+
+        const num = document.createElement('span');
+        num.className = 'cal-day-num';
+        num.textContent = day.getDate();
+
+        hdr.append(dow, num);
+        grid.appendChild(hdr);
+    });
+
+    // ── Тело: временные слоты ─────────────────────────────────
+    const slots = [];
+    for (let h = CAL_START_HOUR; h < CAL_END_HOUR; h++) {
+        for (let m = 0; m < 60; m += CAL_SLOT_MIN) {
+            slots.push({ h, m, label: `${String(h).padStart(2,'0')}:${String(m).padStart(2,'0')}` });
+        }
+    }
+
+    slots.forEach(slot => {
+        // Метка времени
+        const timeLabel = document.createElement('div');
+        timeLabel.className = 'cal-time-label' + (slot.m !== 0 ? ' sub' : '');
+        timeLabel.textContent = slot.m === 0 ? slot.label : '';
+        grid.appendChild(timeLabel);
+
+        // Ячейки для каждого дня
+        days.forEach(day => {
+            const cell = document.createElement('div');
+            const isToday = toDateStr(day) === todayStr;
+            cell.className = 'cal-slot-cell' + (isToday ? ' today' : '') + (slot.m !== 0 ? ' sub' : '');
+            cell.dataset.time = slot.label;
+            cell.dataset.date = toDateStr(day);
+
+            cell.onclick = (e) => {
+                if (e.target.closest('.cal-task-pill') || e.target.closest('.cal-event-pill')) return;
+                if (typeof openCalendarEventModal === 'function') {
+                    const d = new Date(day.getTime());
+                    d.setHours(slot.h, slot.m, 0, 0);
+                    openCalendarEventModal({ day: d, startTime: slot.label });
+                }
+            };
+
+            // Рендерим задачи и события только в первый слот часа
+            if (slot.m === 0) {
+                getMergedDayItems(day)
+                    .filter(item => {
+                        if (item.kind === 'task') {
+                            // задачи без времени — показываем в 07:00
+                            return true;
+                        }
+                        // события — по времени начала
+                        const evH = item.event.start_at ? parseInt(String(item.event.start_at).slice(11,13)) : CAL_START_HOUR;
+                        return evH === slot.h;
+                    })
+                    .filter(item => {
+                        // задачи показываем только раз — в самом первом слоте
+                        return item.kind !== 'task' || slot.h === CAL_START_HOUR;
+                    })
+                    .forEach(item => {
+                        if (item.kind === 'task') {
+                            cell.appendChild(renderCalTask(item.task, item.list));
+                        } else {
+                            cell.appendChild(renderCalEvent(item.event, false));
+                        }
+                    });
+            }
+
+            grid.appendChild(cell);
+        });
+    });
+}
 
         // Header
         const hdr = document.createElement('div');
@@ -275,11 +361,6 @@ function renderWeekGrid(grid, days) {
                 tasksEl.appendChild(renderCalEvent(item.event, false));
             }
         });
-
-        col.appendChild(tasksEl);
-        grid.appendChild(col);
-    });
-}
 
 // ── Month grid ────────────────────────────────────────────────
 
