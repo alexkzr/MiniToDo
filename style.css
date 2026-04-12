@@ -5155,7 +5155,14 @@ body.theme-mist .header {
     border-radius: var(--radius-md);
     border: 1px solid var(--border-color);
     overflow: hidden;
-    min-height: 80px;
+    min-height: 120px;
+    display: flex;
+    flex-direction: column;
+    cursor: pointer;
+}
+
+.cal-day-col:hover {
+    border-color: var(--accent-primary);
 }
 
 .cal-day-col.today {
@@ -5199,14 +5206,35 @@ body.theme-mist .header {
     display: flex;
     flex-direction: column;
     gap: 4px;
-    min-height: 80px;   /* всегда есть куда кликнуть */
-    cursor: pointer;    /* подсказывает что можно нажать */
-    flex: 1;
+    flex: 1;          /* заполняет всё оставшееся место */
+    cursor: pointer;
 }
 
 .cal-day-tasks:hover {
     background: var(--bg-secondary);
-    border-radius: 0 0 var(--radius-md) var(--radius-md);
+}
+
+/* + кнопка в хедере дня */
+.cal-day-add-btn {
+    margin-left: auto;
+    background: none;
+    border: none;
+    color: var(--text-muted);
+    font-size: 1.1rem;
+    line-height: 1;
+    cursor: pointer;
+    padding: 0 2px;
+    opacity: 0;
+    transition: opacity 0.15s, color 0.15s;
+    border-radius: var(--radius-sm);
+}
+
+.cal-day-col:hover .cal-day-add-btn {
+    opacity: 1;
+}
+
+.cal-day-add-btn:hover {
+    color: var(--accent-primary);
 }
 
 /* ── Month grid ── */

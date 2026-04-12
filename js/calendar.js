@@ -243,6 +243,20 @@ function renderWeekGrid(grid, days) {
         numEl.textContent = day.getDate();
 
         hdr.append(dowEl, numEl);
+
+        // "+" button in header
+        const addBtn = document.createElement('button');
+        addBtn.className = 'cal-day-add-btn';
+        addBtn.textContent = '+';
+        addBtn.title = 'Добавить событие';
+        addBtn.onclick = (e) => {
+            e.stopPropagation();
+            if (typeof openCalendarEventModal === 'function') {
+                openCalendarEventModal({ day: new Date(day.getTime()) });
+            }
+        };
+        hdr.appendChild(addBtn);
+
         col.appendChild(hdr);
 
         const tasksEl = document.createElement('div');
